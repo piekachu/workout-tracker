@@ -401,10 +401,10 @@
       }),
       // open sub-tasks with no date yet (project backlogs), with the project each belongs to
       backlog: once(async () => {
-        const { data, error } = await sb.from("tasks").select("*").not("parent_id", "is", null).is("period_start", null).is("done_at", null).order("id").limit(200);
+        const { data, error } = await sb.from("tasks").select("*").or("parent_id.not.is.null,week_of.not.is.null").is("period_start", null).is("done_at", null).order("id").limit(300);
         if (error) throw error;
         const rows = data || [];
-        const need = new Set(rows.map((r) => r.parent_id));
+        const need = new Set(rows.map((r) => r.parent_id).filter(Boolean));
         const parents = new Map();
         for (let round = 0; round < 3 && need.size; round++) {       // climb to the top-level project
           const { data: ps } = await sb.from("tasks").select("id, title, color, parent_id, done_at").in("id", [...need]);
@@ -456,7 +456,7 @@
       { key: "workout", name: "Workout",         href: "workout/", cta: "Log" },
       { key: "expenses", name: "Daily expenses",  href: "expenses/", cta: "Log" },
     ];
-    const state = { projects: new Map(), projFold: new Set(), core: {}, tasks: null, backlog: [], custom: [], vocabAct: {}, jpAct: {}, kanaDays: new Set(), habitLogByDay: {}, doneByDay: {}, sessions7: 0, sessionsPrev: 0, spend: { now: 0, prev: 0 }, expDays: new Set() };   // core[key] = { done, sub, streak }
+    const state = { week: [], projects: new Map(), projFold: new Set(), core: {}, tasks: null, backlog: [], custom: [], vocabAct: {}, jpAct: {}, kanaDays: new Set(), habitLogByDay: {}, doneByDay: {}, sessions7: 0, sessionsPrev: 0, spend: { now: 0, prev: 0 }, expDays: new Set() };   // core[key] = { done, sub, streak }
     const timeOf = (t) => (t.start_time ? t.start_time.slice(0, 5) : "");
     const byOrder = (a, b) => (!!a.done_at - !!b.done_at) || ((a.sort_order ?? 1e15) - (b.sort_order ?? 1e15)) || ((a.start_time || "99") < (b.start_time || "99") ? -1 : (a.start_time || "99") > (b.start_time || "99") ? 1 : 0) || (a.id - b.id);
     let doneOpen = false;   // keep the "Done today" drawer open across re-renders
@@ -465,6 +465,7 @@
     const COLORS = { red: "#e5484d", orange: "#f76b15", yellow: "#d9a406", green: "#30a46c", teal: "#12a594", blue: "#3e63dd", purple: "#8e4ec6", pink: "#d6409f", gray: "#8b8d98" };
     const hexOf = (c) => (c && (COLORS[c] || (/^#[0-9a-fA-F]{6}$/.test(c) ? c : null))) || null;
     const colorOf = (t) => (hexOf(t.color) ? t.color : hexOf(t._pcolor) ? t._pcolor : null);
+    const WEEK = TasksCore.weekStart(TODAY);
     const dayDiff = (iso) => Math.round((new Date(iso + "T00:00") - new Date(TODAY + "T00:00")) / 86400000);
     // a task starts on period_start and may have an end date (end_on), its deadline
     const endDate = (t) => (t.period_start ? (t.end_on && t.end_on > t.period_start ? t.end_on : t.period_start) : null);
@@ -484,7 +485,9 @@
     const endOf = (t) => (t.end_time ? t.end_time.slice(0, 5) : "");
     function taskItem(t, tag, hideParent) {
       const chips = [], c = colorOf(t);
+      const pooled = !t.period_start && !!t.week_of;
       if (tag === "overdue") chips.push(el("span", { class: "tchip alert" }, "overdue"));
+      if (pooled && t.week_of < WEEK) chips.push(el("span", { class: "tchip soon" }, "from last week"));
       if (stOf(t) === "doing" && !TasksCore.usesSlider(t)) chips.push(el("span", { class: "tchip prog" }, "in progress"));
       if (isMulti(t)) chips.push(el("span", { class: "tchip" }, `${shortDate(t.period_start)} → ${shortDate(endDate(t))}`));
       if (t.start_time) chips.push(el("span", { class: "tchip" }, "🕐 " + timeOf(t) + (endOf(t) ? "–" + endOf(t) : "")));
@@ -499,13 +502,15 @@
         el("div", { class: "body" },
           el("button", { class: "open", type: "button", title: t.notes ? `${t.title}\n\n${t.notes}` : t.title, onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, t.notes || "")),
           el("div", { class: "line3" }, slider || "", el("div", { class: "tchips" }, chips))),
-        !t.done_at && tag === "overdue" ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
-        !t.done_at && t.parent_id ? UI.quick("↩ Back", "Send back to Sub-tasks", () => sendBack(t)) : "",
+        !t.done_at && (pooled || tag === "overdue") ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
+        !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", () => toWeek(t)) : "",
+        !t.done_at && pooled && t.parent_id ? UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t)) : "",
         UI.kebab(() => [
           !t._kids && !TasksCore.usesSlider(t) && stOf(t) !== "done" ? { label: stOf(t) === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, stOf(t) === "doing" ? "todo" : "doing") } : null,
           !t._kids && stOf(t) !== "done" ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
           !t._kids ? { label: TasksCore.usesSlider(t) ? "Use status button" : "Use progress slider", fn: () => saveTaskState(t, TasksCore.modePatch(t, !TasksCore.usesSlider(t))) } : null,
           { label: "Edit", fn: () => openEdit(t) },
+          t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));
     }
     const streakBadge = (n, unit) => el("span", { class: "streak" + (n > 0 ? " on" : ""), title: unit === "w" ? `${n}-week streak` : `${n}-day streak` }, `🔥 ${n}${unit}`);
@@ -561,17 +566,7 @@
       if (overdue.length || today.some((t) => !t.done_at)) {
         list.append(el("div", { class: "sect" }, "Today"));
         const pend = [...overdue.map((t) => [t, "overdue"]), ...today.filter((t) => !t.done_at).map((t) => [t, ""])];
-        const inProj = ([t]) => !!(t.parent_id && t._rootId && state.projects.get(t._rootId));
-        const loose = pend.filter((x) => !inProj(x)), byProj = new Map();
-        pend.filter(inProj).forEach((x) => (byProj.get(x[0]._rootId) || byProj.set(x[0]._rootId, []).get(x[0]._rootId)).push(x));
-        const lo = loose.filter(([, g]) => g), lt = loose.filter(([, g]) => !g);
-        if (lo.length) list.append(rgroup(lo.map(([t, g]) => taskItem(t, g))));
-        if (lt.length) list.append(rgroup(lt.map(([t, g]) => taskItem(t, g))));
-        byProj.forEach((items, rid) => {
-          const p = state.projects.get(rid), folded = state.projFold.has(rid);
-          list.append(projectHead(p, folded));
-          if (!folded) { const box = rgroup(items.map(([t, g]) => taskItem(t, g))); box.classList.add("in-proj"); if (hexOf(p.color)) box.style.setProperty("--tc", hexOf(p.color)); list.append(box); }
-        });
+        appendGrouped(list, pend, "");
       } else if (ready && !ongoing.length) {
         list.append(el("div", { class: "sect" }, "Today"));
         list.append(doneTasks.length || !state.backlog.length
@@ -580,6 +575,11 @@
       }
       if (ready && !pendingTasks.length && !pendingCore.length && !pendingHabits.length) {
         list.append(el("div", { class: "allgood" }, el("b", {}, "All done for today"), el("span", {}, "Nice work. Check Progress to see how the week is going.")));
+      }
+      const week = state.week.filter((t) => !t.done_at).sort(byOrder);
+      if (week.length) {
+        list.append(el("div", { class: "sect" }, "This week"));
+        appendGrouped(list, week.map((t) => [t, ""]), "w");
       }
       if (ongoing.length) {
         list.append(el("div", { class: "sect" }, "Ongoing"));
@@ -728,7 +728,8 @@
         g.items.slice(0, 4).forEach((t) => box.append(el("div", { class: "pull-row" },
           el("div", { class: "t" }, t.title, (t._parent && t._parent !== g.name)
             ? el("small", {}, "↳ " + t._parent) : ""),
-          el("button", { type: "button", class: "mini-btn", onclick: () => pullToday(t) }, "+ Today"))));
+          el("button", { type: "button", class: "mini-btn", onclick: () => toWeek(t) }, "+ Week"),
+            el("button", { type: "button", class: "mini-btn", onclick: () => pullToday(t) }, "+ Today"))));
         if (g.items.length > 4) box.append(el("div", { class: "quiet" }, `+ ${g.items.length - 4} more in Tasks → Subtasks`));
       }
     }
@@ -740,13 +741,27 @@
       if (!quiet) { render(); loadProjects().then(render); }
       return true;
     }
-    // header card for a project whose sub-tasks are on today's list
-    function projectHead(p, folded) {
+    // plain tasks first, then the sub-tasks under their project's header
+    function appendGrouped(list, pairs, prefix) {
+      const inProj = ([t]) => !!(t.parent_id && t._rootId && state.projects.get(t._rootId));
+      const loose = pairs.filter((x) => !inProj(x)), byProj = new Map();
+      pairs.filter(inProj).forEach((x) => (byProj.get(x[0]._rootId) || byProj.set(x[0]._rootId, []).get(x[0]._rootId)).push(x));
+      const lo = loose.filter(([, g]) => g), lt = loose.filter(([, g]) => !g);
+      if (lo.length) list.append(rgroup(lo.map(([t, g]) => taskItem(t, g))));
+      if (lt.length) list.append(rgroup(lt.map(([t, g]) => taskItem(t, g))));
+      byProj.forEach((items, rid) => {
+        const p = state.projects.get(rid), key = prefix + rid, folded = state.projFold.has(key);
+        list.append(projectHead(p, folded, key));
+        if (!folded) { const box = rgroup(items.map(([t, g]) => taskItem(t, g))); box.classList.add("in-proj"); if (hexOf(p.color)) box.style.setProperty("--tc", hexOf(p.color)); list.append(box); }
+      });
+    }
+    // header card for a project whose sub-tasks are on today's or this week's list
+    function projectHead(p, folded, key) {
       const pct = p.total ? Math.max(0, Math.min(100, Math.round(p.units / p.total * 100))) : 0, d = dleft(p), c = hexOf(p.color);
       const days = isMulti(p) ? Math.round((new Date(endDate(p) + "T00:00") - new Date(p.period_start + "T00:00")) / 86400000) + 1 : 0;
       return el("div", { class: "proj-head" + (c ? " tinted" : ""), ...(c ? { style: `--tc: ${c}` } : {}) },
         el("button", { class: "ph-fold", type: "button", "aria-expanded": String(!folded), "aria-label": folded ? "Expand" : "Collapse",
-          onclick: () => { folded ? state.projFold.delete(p.id) : state.projFold.add(p.id); render(); } }, folded ? "▸" : "▾"),
+          onclick: () => { folded ? state.projFold.delete(key) : state.projFold.add(key); render(); } }, folded ? "▸" : "▾"),
         el("div", { class: "ph-main" },
           el("div", { class: "ph-top" }, el("button", { class: "ph-title", type: "button", title: p.title, onclick: () => openEdit(p) }, p.title),
             d && !p.done_at ? el("span", { class: "tchip" + d.cls }, d.text) : ""),
@@ -757,7 +772,7 @@
     function rgroup(items) {
       const box = el("div", { class: "rgroup" }, ...items);
       UI.reorder(box, { item: ".task-card", onDrop: async (ids) => {
-        const byId = new Map((state.tasks || []).map((x) => [String(x.id), x]));
+        const byId = new Map([...(state.tasks || []), ...state.week].map((x) => [String(x.id), x]));
         const jobs = [];
         ids.forEach((id, i) => { const x = byId.get(id), v = (i + 1) * 10; if (x && x.sort_order !== v) { x.sort_order = v; jobs.push(sb.from("tasks").update({ sort_order: v }).eq("id", x.id)); } });
         const res = await Promise.all(jobs);
@@ -766,20 +781,21 @@
       } });
       return box;
     }
-    async function toToday(t) {
-      const patch = { period_start: TODAY, end_on: null };
+    // file a task into today's list, this week's list or the backlog, whichever it now belongs to
+    function place(t) {
+      state.tasks = (state.tasks || []).filter((x) => x.id !== t.id); state.week = state.week.filter((x) => x.id !== t.id); state.backlog = state.backlog.filter((x) => x.id !== t.id);
+      if (t.period_start) state.tasks.push(t); else if (!t.done_at && t.week_of) state.week.push(t); else if (!t.done_at && t.parent_id) state.backlog.push(t);
+    }
+    async function relocate(t, patch, msg) {
       const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
       if (error) { toast("Couldn't move it"); return; }
-      Object.assign(t, patch); render(); loadSpans();
+      Object.assign(t, patch); place(t); render(); loadSpans(); loadProjects().then(render);
+      if (msg) toast(msg);
     }
-    async function sendBack(t) {
-      const patch = { period_start: null, end_on: null, start_time: null, end_time: null };
-      const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
-      if (error) { toast("Couldn't send it back"); return; }
-      state.tasks = state.tasks.filter((x) => x.id !== t.id);
-      state.backlog.push({ ...t, ...patch });
-      render(); loadSpans(); toast(`"${t.title}" is back in Sub-tasks`);
-    }
+    const OFF_DAY = { period_start: null, end_on: null, start_time: null, end_time: null };
+    const toToday = (t) => relocate(t, { period_start: TODAY, end_on: null });
+    const toWeek = (t) => relocate(t, { ...OFF_DAY, week_of: WEEK }, `"${t.title}" is on this week's list`);
+    const sendBack = (t) => relocate(t, { ...OFF_DAY, week_of: null }, `"${t.title}" is back in Sub-tasks`);
     async function pullNextEach() {
       const firsts = [], seen = new Set();
       for (const t of state.backlog) if (!seen.has(t._rootId)) { seen.add(t._rootId); firsts.push(t); }
@@ -802,7 +818,7 @@
     $("e-date").addEventListener("input", syncETime); $("e-end-date").addEventListener("input", syncETime);
     function openEdit(t) {
       editingT = t;
-      $("e-title").value = t.title; $("e-notes").value = t.notes || ""; $("e-date").value = t.period_start || TODAY;
+      $("e-title").value = t.title; $("e-notes").value = t.notes || ""; $("e-date").value = t.period_start || "";
       $("e-end-date").value = isMulti(t) ? endDate(t) : "";
       $("e-start").value = t.start_time ? t.start_time.slice(0, 5) : ""; $("e-end").value = t.end_time ? t.end_time.slice(0, 5) : "";
       setEColor(t.color || ""); syncETime(); $("esheet").hidden = false; $("e-title").focus();
@@ -815,18 +831,19 @@
     $("eform").addEventListener("submit", async (e) => {
       e.preventDefault();
       const t = editingT; if (!t) return;
-      const date = $("e-date").value, endOn = $("e-end-date").value, multi = !!endOn && endOn > date;
+      const date = $("e-date").value, endOn = $("e-end-date").value, multi = !!date && !!endOn && endOn > date;
       const start = multi ? null : $("e-start").value || null, end = multi ? null : $("e-end").value || null;
-      if (!date) return toast("Pick a start date");
+      if (!date && t.period_start && !(t.parent_id || t.week_of)) return toast("Pick a start date");
       if (endOn && endOn < date) return toast("The end date is before the start date");
       if (end && !start) return toast("Add a start time too");
       if (start && end && end <= start) return toast("End must be after start");
-      const patch = { title: $("e-title").value.trim(), notes: $("e-notes").value.trim() || null, horizon: "day", period_start: date,
+      const patch = { title: $("e-title").value.trim(), notes: $("e-notes").value.trim() || null, horizon: "day", period_start: date || null,
         start_time: start, end_time: end, end_on: multi ? endOn : null, color: eColor || null };
       if (!patch.title) return;
       const { data, error } = await sb.from("tasks").update(patch).eq("id", t.id).select().single();
       if (error) return toast("Couldn't save — check your connection");
-      Object.assign(t, data); closeEdit(); render(); loadSpans();
+      const listed = [state.tasks || [], state.week].some((l) => l.includes(t));
+      Object.assign(t, data); if (listed) place(t); closeEdit(); render(); loadSpans(); loadProjects().then(render);
     });
 
     // ---------------- actions ----------------
@@ -837,14 +854,15 @@
     function toggleTask(t) { return setTaskStatus(t, TasksCore.usesSlider(t) ? (t.done_at ? "todo" : "done") : NEXT_ST[stOf(t)]); }
     const setTaskStatus = (t, st) => saveTaskState(t, TasksCore.statusPatch(t, st));
     async function saveTaskState(t, patch) {
-      const prev = { done_at: t.done_at, in_progress: t.in_progress, progress: t.progress }, was = !!t.done_at, wasPct = TasksCore.pctOf(t);
+      if (patch.done_at && !t.period_start && t.week_of) patch = { ...patch, period_start: TODAY };      // finished from the week list: counts for today
+      const prev = { done_at: t.done_at, in_progress: t.in_progress, progress: t.progress, period_start: t.period_start }, was = !!t.done_at, wasPct = TasksCore.pctOf(t);
       const bump = (n) => { state.doneByDay[TODAY] = Math.max(0, (state.doneByDay[TODAY] || 0) + n); };
       Object.assign(t, patch);
       const now = !!t.done_at, units = (TasksCore.pctOf(t) - wasPct) / 100, pj = t._rootId && state.projects.get(t._rootId);
       const adj = (sign) => { if (now !== was) bump(sign * (now ? 1 : -1)); if (pj) { if (now !== was) pj.done += sign * (now ? 1 : -1); pj.units += sign * units; } };
-      adj(1); render();
+      adj(1); place(t); render();
       const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
-      if (error) { Object.assign(t, prev); adj(-1); render(); toast("Couldn't save — check your connection"); return; }
+      if (error) { Object.assign(t, prev); adj(-1); place(t); render(); toast("Couldn't save — check your connection"); return; }
       if (t.parent_id) TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
       if (now && !was && t.recur) {
         const row = await TasksCore.spawnNext(sb, t, state.tasks);
@@ -853,13 +871,13 @@
     }
     async function deleteTask(t) {
       if (!confirm(`Delete "${t.title}"? This can't be undone.`)) return;
-      const idx = state.tasks.indexOf(t), wasDoneToday = t.done_at && localISO(new Date(t.done_at)) === TODAY;
-      state.tasks.splice(idx, 1);
+      const list = state.week.includes(t) ? state.week : state.tasks, idx = list.indexOf(t), wasDoneToday = t.done_at && localISO(new Date(t.done_at)) === TODAY;
+      list.splice(idx, 1);
       if (wasDoneToday) state.doneByDay[TODAY] = Math.max(0, (state.doneByDay[TODAY] || 0) - 1);
       render();
       const { error } = await sb.from("tasks").delete().eq("id", t.id);
       if (error) {
-        state.tasks.splice(idx, 0, t);
+        list.splice(idx, 0, t);
         if (wasDoneToday) state.doneByDay[TODAY] = (state.doneByDay[TODAY] || 0) + 1;
         render(); toast("Couldn't delete it — check your connection");
       }
@@ -988,11 +1006,11 @@
         rows.forEach((r) => { const d = localISO(new Date(r.done_at)); state.doneByDay[d] = (state.doneByDay[d] || 0) + 1; });
       }).catch(() => { state.doneByDay = {}; });
     }
-    function loadBacklog() { return SRC.backlog().then((rows) => { state.backlog = rows; }).catch(() => { state.backlog = []; }); }
+    function loadBacklog() { return SRC.backlog().then((rows) => { state.week = rows.filter((r) => r.week_of); state.backlog = rows.filter((r) => !r.week_of); }).catch(() => { state.week = []; state.backlog = []; }).then(loadProjects); }
     // the top-level project behind every sub-task on today's list, with its progress (done / total leaf tasks)
     async function loadProjects() {
       try {
-        const subs = (state.tasks || []).filter((t) => t.parent_id);
+        const subs = [...(state.tasks || []), ...state.week].filter((t) => t.parent_id);
         if (!subs.length) return;
         const chain = new Map(); let need = new Set(subs.map((t) => t.parent_id));
         for (let i = 0; i < 4 && need.size; i++) {
@@ -1002,7 +1020,7 @@
         }
         const rootOf = (id) => { let p = chain.get(id), n = 0; while (p && p.parent_id && chain.has(p.parent_id) && n++ < 6) p = chain.get(p.parent_id); return p; };
         const roots = new Map();
-        subs.forEach((t) => { const r = rootOf(t.parent_id); if (r) { t._rootId = r.id; roots.set(r.id, r); } });
+        subs.forEach((t) => { const r = rootOf(t.parent_id); if (r) { t._rootId = r.id; t._root = r.title; roots.set(r.id, r); } });
         const kids = new Map(), all = []; let ids = [...roots.keys()];
         for (let i = 0; i < 4 && ids.length; i++) {
           const { data } = await sb.from("tasks").select("id, parent_id, done_at, progress").in("parent_id", ids);

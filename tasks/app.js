@@ -128,7 +128,7 @@ function taskRow(t, opts = {}) {
   if (opts.dueTag) bits.push("⚑ due");
   if (t.parent_id && !opts.noCrumb) bits.push(crumb(t));
   if (hasKids) { const p = progressOf(t); bits.push(`${p.done}/${p.total} sub-tasks`); }
-  if (!t.period_start) bits.push("backlog");
+  if (!t.period_start) bits.push(weekTag(t) || "backlog");
   if (t.start_time) bits.push(hhmm(t.start_time) + (endOf(t) ? "–" + endOf(t) : ""));
   if (t.recur) bits.push("↻ " + t.recur);
   if (isMulti(t)) { bits.push(`${fmt(t.period_start, { month: "short", day: "numeric" })} → ${fmt(endDate(t), { month: "short", day: "numeric" })}`); const d = !t.done_at && dleft(t); if (d) bits.push(d.text); }
@@ -141,10 +141,9 @@ function taskRow(t, opts = {}) {
       el("button", { class: "main", type: "button", title: t.title, onclick: () => openSheet(t) }, el("div", { class: "title" }, t.title), el("div", { class: "desc" }, t.notes || "")),
       el("div", { class: "line3" }, bar || el("div", { class: "meta", title: line }, line))));
   if (opts.plan) row.append(UI.quick(opts.plan.label, opts.plan.label, opts.plan.fn));
-  else if (opts.moveToToday) row.append(UI.quick("→ Today", "Move to today", () => moveToToday(t)));
-  else if (t.parent_id && t.period_start === TODAY && !t.done_at && !hasKids) row.append(UI.quick("↩ Back", "Send back to Sub-tasks", () => sendBack(t)));
+  else if (view !== "week" || !t.period_start) row.append(...quickFor(t));
   row.append(UI.kebab(() => [
-    !hasKids && t.period_start !== TODAY && !t.done_at ? { label: "Send to today", fn: () => schedule(t, TODAY) } : null,
+    ...moveItems(t),
     !hasKids && t.done_at === null ? { label: "Mark done", fn: () => setStatus(t, "done") } : null,
     modeItem(t),
     { label: "Edit", fn: () => openSheet(t) },
@@ -212,8 +211,10 @@ function renderDay(c) {
   const ongoing = ongoingOn(anchor);
   if (ongoing.length) c.append(group("Ongoing", ongoing.map((t) => taskRow(t))));
   // next waiting sub-task of each open task, one tap to pull it into this day
+  const pool = weekPool();
+  if (pool.length && anchor === TODAY) c.append(group("This week · no day yet", pool.map((t) => taskRow(t)), {}));
   const picks = tasks.filter((r) => !r.parent_id && kids(r).length && !r.done_at)
-    .map((r) => leaves(r).filter((l) => !l.period_start && !l.done_at)[0]).filter(Boolean).slice(0, 6);
+    .map((r) => leaves(r).filter((l) => !l.period_start && !l.week_of && !l.done_at)[0]).filter(Boolean).slice(0, 6);
   if (picks.length) c.append(group("From sub-tasks", picks.map((t) => taskRow(t, { plan: { label: "+ Add to day", fn: () => schedule(t, anchor) } })), {}));
 }
 
@@ -235,6 +236,10 @@ function renderWeek(c) {
       bars.append(bar(t, c1, c2));
     });
     c.append(el("section", { class: "wk-strip", "aria-label": "Tasks spanning this week" }, days, bars));
+  }
+  if (mon === weekStart(TODAY)) {
+    const pool = weekPool();
+    if (pool.length) { const g = group("This week · no day yet", pool.map((t) => taskRow(t)), {}); g.classList.add("pool"); c.append(g); }
   }
   for (let i = 0; i < 7; i++) {
     const day = addDays(mon, i);
@@ -369,7 +374,7 @@ function miniRing(done, total, size = 24, frac) {
 // every row has the same size: a two-line title slot and one line for buttons / progress / dates
 function nodeRow(t, depth) {
   const hasKids = kids(t).length, p = hasKids ? progressOf(t) : null, dl = !t.done_at && dleft(t), st = statusOf(t), bar = sliderFor(t);
-  const sub = [hasKids ? `${p.done}/${p.total}` : "", whenLabel(t)].filter(Boolean).join(" · ");
+  const sub = [hasKids ? `${p.done}/${p.total}` : "", weekTag(t) || whenLabel(t)].filter(Boolean).join(" · ");
   const row = el("div", { class: "pnode" + (t.done_at ? " done" : "") + colorClass(t), ...colorStyle(t), style: `${colorStyle(t).style || ""}; --depth: ${depth}` },
     el("button", { class: "tick sm" + stCls(t), type: "button", "aria-label": hasKids ? "Follows its sub-tasks" : stLabel(t), title: hasKids ? "Follows its sub-tasks" : stLabel(t),
       onclick: () => (hasKids ? toast("Follows its sub-tasks") : toggle(t)) }, "✓"),
@@ -379,13 +384,14 @@ function nodeRow(t, depth) {
       !hasKids && !usesSlider(t) && st !== "done" ? { label: st === "doing" ? "Mark not started" : "Mark in progress", fn: () => setStatus(t, st === "doing" ? "todo" : "doing") } : null,
       !hasKids && st !== "done" ? { label: "Mark done", fn: () => setStatus(t, "done") } : null,
       modeItem(t),
+      ...moveItems(t),
       depth < MAX_DEPTH ? { label: "Add sub-task", fn: () => { addingUnder = t.id; collapsed.delete(t.id); render(); } } : null,
       { label: "Move up", fn: () => moveSibling(t, -1) }, { label: "Move down", fn: () => moveSibling(t, 1) },
       { label: "Copy", fn: () => copyTask(t) },
       canPaste(t) ? { label: "Paste inside", fn: () => pasteTask(t) } : null,
       { label: "Edit", fn: () => openSheet(t) },
       { label: "Delete", danger: true, fn: () => deleteTree(t) }], `Actions for "${t.title}"`),
-    el("div", { class: "pt-sub" }, quickFor(t), bar,
+    el("div", { class: "pt-sub" }, ...quickFor(t), bar,
       !bar && depth === 1 && hasKids ? miniRing(p.done, p.total, 22, p.frac) : null,
       !bar && sub ? el("span", { class: "pt-meta", title: sub }, sub) : null,
       !bar && dl ? el("span", { class: "dd " + dl.cls }, dl.text) : null));
@@ -451,27 +457,43 @@ const setStatus = (t, st) => saveState(t, TasksCore.statusPatch(t, st));
 const setProgress = (t, v) => saveState(t, TasksCore.progressPatch(t, v));
 async function saveState(t, patch) {
   const prev = { done_at: t.done_at, in_progress: t.in_progress, progress: t.progress }, was = !!t.done_at;
+  if (patch.done_at && inPool(t)) patch = { ...patch, period_start: TODAY };      // finished straight from the week list: it counts for today
+  prev.period_start = t.period_start;
   Object.assign(t, patch); render();
   const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
   if (error) { Object.assign(t, prev); render(); toast("Couldn't save — check your connection"); return; }
   await syncUp(t);
   if (!was && t.done_at && t.recur) await spawnNext(t);
 }
-// take a sub-task off the calendar again
-async function sendBack(t) {
-  const patch = { period_start: null, end_on: null, start_time: null, end_time: null };
+// moving between backlog (no day, no week) ⇄ this week (week_of, no day) ⇄ a day
+async function relocate(t, patch, msg) {
   const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, t[k]]));
   Object.assign(t, patch); render();
   const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
-  if (error) { Object.assign(t, prev); render(); toast("Couldn't send it back"); return; }
-  toast(`"${t.title}" is back in Sub-tasks`);
+  if (error) { Object.assign(t, prev); render(); toast("Couldn't move it"); return; }
+  toast(msg);
 }
-// the buttons shown right on a row: send to today / send back
+const OFF_DAY = { period_start: null, end_on: null, start_time: null, end_time: null };
+const sendBack = (t) => relocate(t, { ...OFF_DAY, week_of: null }, `"${t.title}" is back in Sub-tasks`);
+const toWeek = (t) => relocate(t, { ...OFF_DAY, week_of: weekStart(TODAY) }, `"${t.title}" is on this week's list`);
+const inPool = (t) => !t.period_start && !!t.week_of;
+const weekPool = () => sorted(tasks.filter((t) => inPool(t) && !t.done_at));
+const weekTag = (t) => (inPool(t) && !t.done_at ? (t.week_of < weekStart(TODAY) ? "from last week" : "this week") : "");
+// the buttons shown right on a row
 function quickFor(t) {
-  if (kids(t).length || t.done_at) return null;
-  if (t.period_start !== TODAY) return UI.quick("→ Today", "Send to today", () => schedule(t, TODAY));
-  return t.parent_id ? UI.quick("↩ Back", "Send back to Sub-tasks", () => sendBack(t)) : null;
+  if (kids(t).length || t.done_at) return [];
+  const today = () => UI.quick("→ Today", "Send to today", () => schedule(t, TODAY));
+  const week = (label) => UI.quick(label, "Send to this week", () => toWeek(t));
+  if (inPool(t)) return t.parent_id ? [today(), UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t))] : [today()];
+  if (!t.period_start) return [week("→ Week"), today()];
+  if (isMulti(t)) return [];
+  return t.period_start === TODAY ? [week("↩ Week")] : [today(), week("→ Week")];
 }
+const moveItems = (t) => [
+  !kids(t).length && !t.done_at && !inPool(t) && !isMulti(t) ? { label: "Send to this week", fn: () => toWeek(t) } : null,
+  !kids(t).length && !t.done_at && t.period_start !== TODAY ? { label: "Send to today", fn: () => schedule(t, TODAY) } : null,
+  t.parent_id && (t.period_start || t.week_of) && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
+];
 const sliderFor = (t) => (usesSlider(t) && !kids(t).length ? UI.slider(pctOf(t), (v) => setProgress(t, v), `Progress of "${t.title}"`) : null);
 const modeItem = (t) => (kids(t).length ? null : { label: usesSlider(t) ? "Use status button" : "Use progress slider", fn: () => saveState(t, TasksCore.modePatch(t, !usesSlider(t))) });
 // a parent is done exactly when all its sub-tasks are
@@ -549,7 +571,7 @@ function openSheet(t) {
   $("f-start").value = t.start_time ? t.start_time.slice(0, 5) : ""; $("f-end").value = t.end_time ? t.end_time.slice(0, 5) : "";
   setColor(t.color || ""); $("f-recur").value = t.recur || ""; $("f-status").value = statusOf(t); $("f-status").disabled = !!kids(t).length;
   sheetProgress = usesSlider(t) ? pctOf(t) : null; $("f-useprog").checked = sheetProgress !== null; $("f-useprog-row").hidden = !!kids(t).length; syncProgUi();
-  $("f-unsched-row").hidden = !t.parent_id; $("f-unsched").checked = !!t.parent_id && !t.period_start; $("f-date").disabled = $("f-unsched").checked;
+  $("f-unsched-row").hidden = !(t.parent_id || t.week_of); $("f-unsched").checked = !!(t.parent_id || t.week_of) && !t.period_start; $("f-date").disabled = $("f-unsched").checked;
   renderKidsList(t); syncDateUi(); syncPasteUi(); $("sheet").hidden = false;
 }
 {
@@ -591,7 +613,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("shee
 $("edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const t = editing; if (!t) return;
-  const unsched = !!t.parent_id && $("f-unsched").checked, endOn = $("f-end-date").value, multi = !unsched && endOn && endOn > $("f-date").value;
+  const unsched = !!(t.parent_id || t.week_of) && $("f-unsched").checked, endOn = $("f-end-date").value, multi = !unsched && endOn && endOn > $("f-date").value;
   const start = multi ? null : $("f-start").value || null, end = multi ? null : $("f-end").value || null;
   if (end && !start) { toast("Add a start time too"); return; }
   if (start && end && end <= start) { toast("End must be after start"); return; }

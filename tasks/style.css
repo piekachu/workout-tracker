@@ -382,3 +382,10 @@ textarea { resize: vertical; }
 .lane-head .pc-title { height: 4.1em; overflow: hidden; display: block; }
 .lane-head .pc-title span { -webkit-line-clamp: 3; }
 @media (max-width: 760px) { .lane-col { flex-basis: min(296px, 86vw) !important; width: min(296px, 86vw) !important; } }
+
+/* this week's list */
+#content[data-view="week"] > .group.pool { grid-column: 1 / -1; }
+@media (min-width: 900px) { #content[data-view="week"] > .group.pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); column-gap: 12px; } #content[data-view="week"] > .group.pool > .group-title { grid-column: 1 / -1; } }
+.lane-col { flex-basis: 320px !important; width: 320px !important; }
+@media (max-width: 760px) { .lane-col { flex-basis: min(320px, 88vw) !important; width: min(320px, 88vw) !important; } }
+.pt-sub .qbtn { padding: 0 7px; }
