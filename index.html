@@ -181,54 +181,61 @@
     .task-card.done .open .name { text-decoration: line-through; color: var(--text-dim); }
     .ph-title { white-space: nowrap; overflow: hidden !important; text-overflow: ellipsis; }
     @media (max-width: 520px) { .item.task-card { gap: 6px; } .task-card > .qbtn { padding: 0 6px; } }
-    /* week board */
-    .wb { margin: 0 0 22px; padding: 12px 14px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+    /* week board: projects down the side, days across */
+    .wb { grid-column: 1 / -1; margin: 8px 0 0; padding: 16px 18px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
     .wb[hidden] { display: none; }
     .wb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-    .wb-fold { padding: 2px 0; border: 0; background: none; color: var(--text); font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; cursor: pointer; }
-    .wb-range, .wb-sum { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); }
+    .wb-fold { padding: 2px 0; border: 0; background: none; color: var(--text); font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; cursor: pointer; }
+    .wb-range, .wb-sum { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); }
     .wb-sum { margin-left: auto; }
-    .wb-pool { display: flex; gap: 12px; align-items: flex-start; margin-top: 10px; padding: 8px; background: var(--bg-2); border: 1px dashed var(--border); border-radius: var(--radius); }
-    .wb-label { flex: 0 0 76px; padding-top: 8px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
-    .wb-poolitems { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
-    .wb-empty { grid-column: 1 / -1; padding: 8px 0; font-size: .85rem; color: var(--text-faint); }
-    .wb-scroll { overflow-x: auto; margin-top: 10px; }
-    .wb-days { display: grid; grid-template-columns: repeat(7, minmax(142px, 1fr)); gap: 6px; }
-    .wb-day { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 150px; padding: 6px; background: var(--bg-2); border: 1px solid var(--border-2); border-radius: var(--radius); }
-    .wb-day.today { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 9%, var(--bg-2)); }
-    .wb-day.past { opacity: .72; }
-    .wb-dayhead { display: flex; align-items: baseline; gap: 6px; padding: 0 2px 4px; border-bottom: 1px solid var(--border-2); font-size: 12px; color: var(--text-dim); }
-    .wb-dayhead b { font-size: 15px; color: var(--text); }
-    .wb-dayhead i { margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 10.5px; }
-    .wb-day.today .wb-dayhead span, .wb-day.today .wb-dayhead b { color: var(--accent); }
-    .wb-day.drop, .wb-pool.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
-    /* every card the same size */
-    .wb-card { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; grid-template-rows: 34px 24px; column-gap: 5px; row-gap: 2px; height: 74px; box-sizing: border-box; padding: 6px 4px 6px 6px;
-      background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tc, var(--border)); border-radius: var(--radius); overflow: hidden; }
-    .wb-card[draggable="true"] { cursor: grab; }
-    .wb-card.dragging { opacity: .4; }
-    .wb-card .tick { width: 18px; height: 18px; min-height: 0; margin-top: 1px; padding: 0; border-radius: 50%; border: 2px solid var(--tc, var(--border)); background: none; color: transparent; font-size: 11px; line-height: 1; cursor: pointer; }
-    .wb-card.done .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .wb-card .tick.doing { border-color: var(--gold); background: linear-gradient(90deg, var(--gold) 50%, transparent 50%); }
-    .wb-title { min-width: 0; height: 34px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; font-size: 12.5px; line-height: 17px; overflow: hidden; cursor: pointer; display: flex; align-items: flex-start; }
-    .wb-title span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-    .wb-card.done .wb-title span { text-decoration: line-through; color: var(--text-dim); }
-    .wb-card > .kebab { width: 16px; height: 34px; font-size: 16px; }
-    .wb-line { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
-    .wb-note { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); }
-    .wb-log { border-style: dashed; border-left-style: solid; background: transparent; }
-    .wb-pie { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: conic-gradient(var(--tc, var(--accent)) var(--v), var(--border) 0); }
-    .wb-log .wb-title { color: var(--text-dim); }
-    .wb-bar { flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
-    .wb-bar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
-    .wb-log .wb-note { flex: 0 0 auto; color: var(--text-dim); }
-    .wb-note.tag { flex: 0 0 auto; color: var(--text-dim); }
-    .wb-line .qbtn { height: 22px; padding: 0 7px; font-size: 11px; }
-    .wb-line .prog { gap: 4px; } .wb-line .prog b { flex-basis: 28px; font-size: 10px; }
+    .wb-empty { padding: 14px 0 2px; color: var(--text-faint); }
+    .wb-scroll { overflow-x: auto; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; }
+    .wm { display: grid; grid-template-columns: 190px minmax(190px, 1.35fr) repeat(7, minmax(132px, 1fr)); }
+    .wm > * { min-width: 0; border-right: 1px solid var(--border-2); border-bottom: 1px solid var(--border); }
+    .wm-h { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 9px 6px; background: var(--bg-2); font-size: 12.5px; color: var(--text-dim); }
+    .wm-h b { font-size: 17px; color: var(--text); }
+    .wm-h.today { background: var(--accent); color: #0d1420; font-weight: 700; } .wm-h.today b { color: #0d1420; }
+    .wm-proj { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px; background: var(--bg-2); border-left: 5px solid var(--tc, var(--border)); position: sticky; left: 0; z-index: 2; }
+    .wm-h.wm-proj { flex-direction: row; justify-content: flex-start; }
+    .wm-name { padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    button.wm-name { cursor: pointer; }
+    .wm-pbar { height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .wm-pbar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
+    .wm-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+    .wm-c { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; min-height: 64px; }
+    .wm-c.pool { background: color-mix(in oklab, var(--bg-2) 55%, transparent); }
+    .wm-c.today { background: color-mix(in oklab, var(--accent) 10%, transparent); }
+    .wm-c.past { opacity: .75; }
+    .wm-c.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
+    .wi { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; column-gap: 6px; row-gap: 4px; align-items: start; padding: 7px 4px 7px 7px; border-radius: 7px;
+      background: color-mix(in oklab, var(--tc, var(--accent)) 20%, var(--surface)); border: 1px solid color-mix(in oklab, var(--tc, var(--accent)) 45%, transparent); }
+    .wi[draggable="true"] { cursor: grab; }
+    .wi.dragging { opacity: .4; }
+    .wi > .tick { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--tc, var(--accent)); background: var(--surface); color: transparent; font-size: 11px; line-height: 1; cursor: pointer; }
+    .wi.done > .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .wi > .tick.doing { border-color: var(--gold); background: linear-gradient(90deg, var(--gold) 50%, var(--surface) 50%); }
+    .wi-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+    .wi-title { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+    .wi-info { font-size: 11px; line-height: 1.3; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wi.done { opacity: .6; } .wi.done .wi-title { text-decoration: line-through; }
+    .wi > .kebab { width: 16px; height: 20px; font-size: 16px; }
+    .wi-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding-right: 3px; }
+    .wi-prog b { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-dim); }
+    .wi-bar { flex: 1; height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .wi-bar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
+    .wi-go { grid-column: 2 / -1; display: flex; }
+    .wi.log { width: 100%; grid-template-columns: 18px minmax(0, 1fr); background: transparent; border-style: dashed; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+    .wi-pie { width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; background: conic-gradient(var(--tc, var(--accent)) var(--v), var(--border) 0); }
+    .wi.log .wi-title { color: var(--text-dim); }
     @media (max-width: 760px) {
-      .wb-days { grid-template-columns: minmax(0, 1fr); }
-      .wb-day { min-height: 0; } .wb-day.none:not(.today) { display: none; }
-      .wb-pool { flex-direction: column; gap: 4px; } .wb-label { flex: none; padding: 0; } .wb-poolitems { width: 100%; grid-template-columns: minmax(0, 1fr); }
+      .wb { padding: 12px 10px; } .wb-scroll { border: 0; }
+      .wm { display: block; } .wm-h { display: none; }
+      .wm > * { border: 0; }
+      .wm-proj { position: static; margin-top: 14px; border-radius: 6px 6px 0 0; }
+      .wm-c { min-height: 0; padding: 6px 0 2px 10px; border-left: 5px solid var(--tc, var(--border)); }
+      .wm-c.empty { display: none; }
+      .wm-c::before { content: attr(data-day); font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+      .wm-c.today::before { color: var(--accent); font-weight: 700; }
     }
     .esheet h2 { margin: 0; font-family: var(--font-display); font-size: 1.2rem; }
     .esheet label { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; color: var(--text-dim); font-weight: 600; }
@@ -294,7 +301,6 @@
   </header>
 
   <main>
-   <section class="wb" id="weekboard" hidden aria-label="This week"></section>
    <div class="layout">
     <section class="col-main">
     <div class="quick-row">
@@ -353,6 +359,8 @@
         <div class="panel-b"><div class="chips" id="chips"></div></div>
       </div>
     </aside>
+
+   <section class="wb" id="weekboard" hidden aria-label="This week"></section>
 
     <section class="span-all">
     <div class="sect" style="margin-top:10px">Go to</div>
@@ -788,46 +796,49 @@
       if (!quiet) { render(); loadProjects().then(render); }
       return true;
     }
-    // ---------- this week: seven days side by side, with the no-day-yet list above ----------
+    // ---------- this week: one row per project, one column per day, plus the no-day-yet column ----------
     let wbFold = false, wbDrag = null;
     try { wbFold = localStorage.getItem("home.weekfold") === "1"; } catch (_) {}
-    function weekCard(t, day) {
-      const pooled = !day, multi = isMulti(t), c = hexOf(colorOf(t)), proj = t._root || t._parent || "";
-      const st = stOf(t), slider = TasksCore.usesSlider(t) && !t._kids ? UI.slider(TasksCore.pctOf(t), (v) => saveTaskState(t, TasksCore.progressPatch(t, v)), `Progress of "${t.title}"`) : null;
-      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => TasksCore.addDays(WEEK, i)).filter((d) => d >= TODAY && d !== day);
-      const hist = state.log.filter((l) => l.task_id === t.id), here = hist.find((l) => l.done_on === day), last = hist[hist.length - 1];
-      const note = multi ? "⚑ due" : here ? `+${here.to_pct - here.from_pct}% → ${here.to_pct}%` : pooled && last ? `${last.to_pct}% · ${weekday(last.done_on)}` : pooled && t.week_of < WEEK ? "from last week" : proj;
-      const card = el("div", { class: "wb-card" + (t.done_at ? " done" : "") + (c ? " tinted" : ""), title: [(proj ? proj + " › " : "") + t.title, ...hist.map(histText)].join("\n"), ...(c ? { style: `--tc: ${c}` } : {}) },
-        el("button", { class: "tick" + (st === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
-        el("button", { class: "wb-title", type: "button", onclick: () => openEdit(t) }, el("span", {}, t.title)),
-        UI.kebab(() => [
-          !t.done_at && !t._kids && !TasksCore.usesSlider(t) ? { label: st === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, st === "doing" ? "todo" : "doing") } : null,
-          ...(t.done_at || multi ? [] : days.map((d) => ({ label: d === TODAY ? "Move to today" : `Move to ${new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "long" })}`, fn: () => moveToDay(t, d) }))),
-          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => (day === TODAY ? askWeek(t, card) : toWeek(t)) } : null,
-          t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
-          { label: "Edit", fn: () => openEdit(t) },
-          { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`),
-        el("div", { class: "wb-line" }, pooled && !t.done_at ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "", slider || "", !slider || here || (pooled && last) ? el("span", { class: "wb-note" + (slider ? " tag" : "") }, slider ? (here ? `+${here.to_pct - here.from_pct}%` : weekday(last.done_on)) : note) : ""));
-      if (!t.done_at && !multi) {
-        card.draggable = true;
-        card.addEventListener("dragstart", (e) => { wbDrag = t; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(t.id)); });
-        card.addEventListener("dragend", () => { wbDrag = null; card.classList.remove("dragging"); });
-      }
-      return card;
-    }
     const weekday = (iso) => new Date(iso + "T00:00").toLocaleDateString(undefined, { weekday: "short" });
     const histText = (l) => `${weekday(l.done_on)}: ${l.from_pct}% → ${l.to_pct}%`;
-    // what got done on a day by a task that has since moved elsewhere
-    function logCard(l) {
-      const t = [...(state.tasks || []), ...state.week, ...state.backlog].find((x) => x.id === l.task_id) || l.tasks;
-      const c = hexOf(colorOf(t)) || hexOf(t.color);
-      return el("div", { class: "wb-card wb-log" + (c ? " tinted" : ""), title: `${t.title}\n${histText(l)}`, ...(c ? { style: `--tc: ${c}` } : {}) },
-        el("span", { class: "wb-pie", style: `--v: ${l.to_pct}%`, "aria-hidden": "true" }),
-        el("button", { class: "wb-title", type: "button", onclick: () => openEdit(t) }, el("span", {}, t.title)),
-        el("span"),
-        el("div", { class: "wb-line" }, el("span", { class: "wb-bar" }, el("i", { style: `width:${l.to_pct}%` })), el("span", { class: "wb-note" }, `${l.to_pct}% · +${l.to_pct - l.from_pct}%`)));
-    }
     const moveToDay = (t, d) => relocate(t, { period_start: d, end_on: null, week_of: WEEK });
+    const rowKey = (t) => (t.parent_id ? t._rootId || t.parent_id : t._kids ? t.id : 0);
+    // the step between the project and the task, e.g. "Chapter 9"
+    const midName = (t) => (t.parent_id && t._parent && t._parent !== t._root ? t._parent : "");
+    function weekItem(t, day) {
+      const pooled = !day, multi = isMulti(t), st = stOf(t), pct = TasksCore.pctOf(t);
+      const hist = state.log.filter((l) => l.task_id === t.id), here = hist.find((l) => l.done_on === day), last = hist[hist.length - 1];
+      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => TasksCore.addDays(WEEK, i)).filter((d) => d >= TODAY && d !== day);
+      const info = [midName(t), multi ? "⚑ due" : "", here ? `+${here.to_pct - here.from_pct}%` : "", pooled && last ? `${last.to_pct}% on ${weekday(last.done_on)}` : pooled && t.week_of < WEEK ? "from last week" : ""].filter(Boolean).join(" · ");
+      const item = el("div", { class: "wi" + (t.done_at ? " done" : ""), title: [[t._root, midName(t), t.title].filter(Boolean).join(" › "), ...hist.map(histText)].join("\n") });
+      const canSet = !t.done_at && !t._kids;
+      item.append(
+        el("button", { class: "tick" + (st === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
+        el("button", { class: "wi-text", type: "button", onclick: () => openEdit(t) }, el("span", { class: "wi-title" }, t.title), info ? el("span", { class: "wi-info" }, info) : ""),
+        UI.kebab(() => [
+          pooled && !t.done_at ? { label: "Send to today", fn: () => toToday(t) } : null,
+          ...(canSet ? [25, 50, 75].filter((v) => v !== pct).map((v) => ({ label: `Progress: ${v}%`, fn: () => saveTaskState(t, TasksCore.progressPatch(t, v)) })) : []),
+          canSet ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
+          ...(t.done_at || multi ? [] : days.filter((d) => !(pooled && d === TODAY)).map((d) => ({ label: d === TODAY ? "Move to today" : `Move to ${new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "long" })}`, fn: () => moveToDay(t, d) }))),
+          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => (day === TODAY ? askWeek(t, item) : toWeek(t)) } : null,
+          t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
+          { label: "Edit", fn: () => openEdit(t) },
+          { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));
+      if (pct > 0 && !t.done_at) item.append(el("span", { class: "wi-prog" }, el("span", { class: "wi-bar" }, el("i", { style: `width:${pct}%` })), el("b", {}, pct + "%")));
+      if (pooled && !t.done_at) item.append(el("span", { class: "wi-go" }, UI.quick("→ Today", "Send to today", () => toToday(t))));
+      if (!t.done_at && !multi) {
+        item.draggable = true;
+        item.addEventListener("dragstart", (e) => { wbDrag = t; item.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(t.id)); });
+        item.addEventListener("dragend", () => { wbDrag = null; item.classList.remove("dragging"); });
+      }
+      return item;
+    }
+    // what got done on a day by a task that has since moved elsewhere
+    function logItem(l, t) {
+      return el("button", { class: "wi log", type: "button", title: `${t.title}\n${histText(l)}`, onclick: () => openEdit(t) },
+        el("span", { class: "wi-pie", style: `--v: ${l.to_pct}%`, "aria-hidden": "true" }),
+        el("span", { class: "wi-text" }, el("span", { class: "wi-title" }, t.title), el("span", { class: "wi-info" }, [midName(t), `did +${l.to_pct - l.from_pct}% (now ${l.to_pct}%)`].filter(Boolean).join(" · "))));
+    }
     function dropZone(node, fn) {
       node.addEventListener("dragover", (e) => { if (wbDrag) { e.preventDefault(); node.classList.add("drop"); } });
       node.addEventListener("dragleave", (e) => { if (!node.contains(e.relatedTarget)) node.classList.remove("drop"); });
@@ -837,30 +848,52 @@
       const box = $("weekboard");
       if (state.tasks === null) { box.hidden = true; return; }
       box.hidden = false; box.innerHTML = "";
-      const end = TasksCore.addDays(WEEK, 6), pool = state.week.filter((t) => !t.done_at).sort(byOrder);
-      const onDay = (d) => state.tasks.filter((t) => (isMulti(t) ? endDate(t) === d : t.period_start === d)).sort(byOrder);
-      const all = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = TasksCore.addDays(WEEK, i); return { d, items: onDay(d) }; });
-      const planned = all.flatMap((x) => x.items), done = planned.filter((t) => t.done_at).length;
+      const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => TasksCore.addDays(WEEK, i)), end = dates[6];
+      const known = [...state.tasks, ...state.week, ...state.backlog];
+      // collect everything per project row: pool, each day's tasks, each day's finished-elsewhere entries
+      const rows = new Map();
+      const rowFor = (t) => { const k = rowKey(t); if (!rows.has(k)) rows.set(k, { k, sample: t, pool: [], days: dates.map(() => ({ items: [], logs: [] })) }); return rows.get(k); };
+      const pool = state.week.filter((t) => !t.done_at).sort(byOrder);
+      pool.forEach((t) => rowFor(t).pool.push(t));
+      let planned = 0, done = 0;
+      dates.forEach((d, i) => {
+        const items = state.tasks.filter((t) => (isMulti(t) ? endDate(t) === d : t.period_start === d)).sort(byOrder);
+        items.forEach((t) => { rowFor(t).days[i].items.push(t); planned++; if (t.done_at) done++; });
+        state.log.filter((l) => l.done_on === d && l.tasks && !items.some((t) => t.id === l.task_id)).forEach((l) => {
+          const t = known.find((x) => x.id === l.task_id) || l.tasks; rowFor(t).days[i].logs.push([l, t]); });
+      });
       box.append(el("div", { class: "wb-head" },
         el("button", { type: "button", class: "wb-fold", "aria-expanded": String(!wbFold), onclick: () => { wbFold = !wbFold; try { localStorage.setItem("home.weekfold", wbFold ? "1" : "0"); } catch (_) {} renderWeekBoard(); } }, (wbFold ? "▸ " : "▾ ") + "This week"),
         el("span", { class: "wb-range" }, `${shortDate(WEEK)} – ${shortDate(end)}`),
-        el("span", { class: "wb-sum" }, `${done}/${planned.length} done on days · ${pool.length} without a day`)));
+        el("span", { class: "wb-sum" }, `${done}/${planned} done on days · ${pool.length} without a day`)));
       if (wbFold) return;
-      const poolRow = el("div", { class: "wb-pool" }, el("div", { class: "wb-label" }, "No day yet"),
-        el("div", { class: "wb-poolitems" }, pool.length ? pool.map((t) => weekCard(t, null)) : el("span", { class: "wb-empty" }, "Send sub-tasks here with → Week, or drag a task back from a day.")));
-      dropZone(poolRow, (t) => { if (t.period_start) toWeek(t); });
-      const grid = el("div", { class: "wb-days" });
-      for (const { d, items } of all) {
-        const date = new Date(d + "T00:00");
-        const logs = state.log.filter((l) => l.done_on === d && l.tasks && !items.some((t) => t.id === l.task_id));
-        const col = el("div", { class: "wb-day" + (d === TODAY ? " today" : d < TODAY ? " past" : "") + (items.length || logs.length ? "" : " none") },
-          el("div", { class: "wb-dayhead" }, el("span", {}, date.toLocaleDateString(undefined, { weekday: "short" })), el("b", {}, String(date.getDate())),
-            items.length ? el("i", {}, `${items.filter((t) => t.done_at).length}/${items.length}`) : ""),
-          items.map((t) => weekCard(t, d)), logs.map(logCard));
-        if (d >= TODAY) dropZone(col, (t) => { if (t.period_start !== d) moveToDay(t, d); });
-        grid.append(col);
+      if (!rows.size) { box.append(el("div", { class: "wb-empty" }, "Nothing on this week yet. Send sub-tasks here with → Week.")); return; }
+      const grid = el("div", { class: "wm" });
+      const dayCls = (d) => (d === TODAY ? " today" : d < TODAY ? " past" : "");
+      grid.append(el("div", { class: "wm-h wm-proj" }, "Project"), el("div", { class: "wm-h pool" }, "No day yet"),
+        ...dates.map((d) => el("div", { class: "wm-h" + dayCls(d) }, el("span", {}, weekday(d)), el("b", {}, String(new Date(d + "T00:00").getDate())))));
+      const info = (r) => state.projects.get(r.k) || (r.k && r.sample.id === r.k ? r.sample : null);
+      const list = [...rows.values()].sort((x, y) => (!x.k - !y.k) || String((info(x) && endDate(info(x))) || "9").localeCompare(String((info(y) && endDate(info(y))) || "9")));
+      for (const r of list) {
+        const p = info(r), name = !r.k ? "Other tasks" : (p && p.title) || r.sample._root || r.sample._parent || "Project";
+        const c = hexOf((p && p.color) || (r.k ? colorOf(r.sample) : null)), d = p ? dleft(p) : null;
+        const style = c ? { style: `--tc: ${c}` } : {};
+        grid.append(el("div", { class: "wm-proj", ...style },
+          p ? el("button", { type: "button", class: "wm-name", title: name, onclick: () => openEdit(p) }, name) : el("span", { class: "wm-name" }, name),
+          p && p.total ? el("span", { class: "wm-pbar" }, el("i", { style: `width:${Math.round((p.units / p.total) * 100)}%` })) : "",
+          el("span", { class: "wm-meta" }, [p && p.total ? `${p.done}/${p.total}` : "", d && !p.done_at ? d.text : ""].filter(Boolean).join(" · "))));
+        const pc = el("div", { class: "wm-c pool" + (r.pool.length ? "" : " empty"), "data-day": "No day yet", ...style }, r.pool.map((t) => weekItem(t, null)));
+        dropZone(pc, (t) => { if (t.period_start) toWeek(t); });
+        grid.append(pc);
+        dates.forEach((day, i) => {
+          const cell = r.days[i], n = cell.items.length + cell.logs.length;
+          const node = el("div", { class: "wm-c" + dayCls(day) + (n ? "" : " empty"), "data-day": `${weekday(day)} ${new Date(day + "T00:00").getDate()}`, ...style },
+            cell.items.map((t) => weekItem(t, day)), cell.logs.map(([l, t]) => logItem(l, t)));
+          if (day >= TODAY) dropZone(node, (t) => { if (t.period_start !== day) moveToDay(t, day); });
+          grid.append(node);
+        });
       }
-      box.append(poolRow, el("div", { class: "wb-scroll", "data-scroll": "week-board" }, grid));
+      box.append(el("div", { class: "wb-scroll", "data-scroll": "week-board" }, grid));
     }
     // plain tasks first, then the sub-tasks under their project's header
     function appendGrouped(list, pairs, prefix) {
@@ -991,7 +1024,7 @@
       adj(1); place(t); render();
       const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
       if (error) { Object.assign(t, prev); adj(-1); place(t); render(); toast("Couldn't save — check your connection"); return; }
-      if (TasksCore.pctOf(t) !== wasPct) { await TasksCore.logProgress(sb, t.id, TODAY, wasPct, TasksCore.pctOf(t)); await loadLog(); render(); }
+      if (TasksCore.pctOf(t) !== wasPct) { await TasksCore.logProgress(sb, t.id, TODAY, wasPct, TasksCore.pctOf(t)); await loadLog(); await loadProjects(); render(); }
       if (t.parent_id) TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
       if (now && !was && t.recur) {
         const row = await TasksCore.spawnNext(sb, t, state.tasks);
@@ -1139,7 +1172,7 @@
     // the top-level project behind every sub-task on today's list, with its progress (done / total leaf tasks)
     async function loadProjects() {
       try {
-        const subs = [...(state.tasks || []), ...state.week].filter((t) => t.parent_id);
+        const subs = [...(state.tasks || []), ...state.week, ...state.log.map((l) => l.tasks).filter(Boolean)].filter((t) => t.parent_id);
         if (!subs.length) return;
         const chain = new Map(); let need = new Set(subs.map((t) => t.parent_id));
         for (let i = 0; i < 4 && need.size; i++) {
@@ -1149,7 +1182,7 @@
         }
         const rootOf = (id) => { let p = chain.get(id), n = 0; while (p && p.parent_id && chain.has(p.parent_id) && n++ < 6) p = chain.get(p.parent_id); return p; };
         const roots = new Map();
-        subs.forEach((t) => { const r = rootOf(t.parent_id); if (r) { t._rootId = r.id; t._root = r.title; roots.set(r.id, r); } });
+        subs.forEach((t) => { const r = rootOf(t.parent_id); if (r) { t._rootId = r.id; t._root = r.title; t._parent = chain.get(t.parent_id).title; roots.set(r.id, r); } });
         const kids = new Map(), all = []; let ids = [...roots.keys()];
         for (let i = 0; i < 4 && ids.length; i++) {
           const { data } = await sb.from("tasks").select("id, parent_id, done_at, progress").in("parent_id", ids);
@@ -1167,7 +1200,7 @@
     function loadTasks() { return SRC.tasks().then((rows) => { state.tasks = rows; }).catch(() => { state.tasks = []; }).then(loadProjects); }
 
     render();
-    [loadTasks, loadLog, loadRecent, loadVocab, loadWorkout, loadCustom, loadSpend, loadBacklog, loadSpans].forEach((f) => f().then(render));
+    [loadTasks, () => loadLog().then(loadProjects), loadRecent, loadVocab, loadWorkout, loadCustom, loadSpend, loadBacklog, loadSpans].forEach((f) => f().then(render));
     window.addEventListener("resize", (() => { let w = innerWidth; return () => { if ((innerWidth < 640) !== (w < 640)) { w = innerWidth; render(); } }; })());
 
     // A tab left open past midnight should roll over to the new day.
