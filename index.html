@@ -181,6 +181,48 @@
     .task-card.done .open .name { text-decoration: line-through; color: var(--text-dim); }
     .ph-title { white-space: nowrap; overflow: hidden !important; text-overflow: ellipsis; }
     @media (max-width: 520px) { .item.task-card { gap: 6px; } .task-card > .qbtn { padding: 0 6px; } }
+    /* week board */
+    .wb { margin: 0 0 22px; padding: 12px 14px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+    .wb[hidden] { display: none; }
+    .wb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+    .wb-fold { padding: 2px 0; border: 0; background: none; color: var(--text); font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; cursor: pointer; }
+    .wb-range, .wb-sum { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); }
+    .wb-sum { margin-left: auto; }
+    .wb-pool { display: flex; gap: 12px; align-items: flex-start; margin-top: 10px; padding: 8px; background: var(--bg-2); border: 1px dashed var(--border); border-radius: var(--radius); }
+    .wb-label { flex: 0 0 76px; padding-top: 8px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+    .wb-poolitems { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+    .wb-empty { grid-column: 1 / -1; padding: 8px 0; font-size: .85rem; color: var(--text-faint); }
+    .wb-scroll { overflow-x: auto; margin-top: 10px; }
+    .wb-days { display: grid; grid-template-columns: repeat(7, minmax(142px, 1fr)); gap: 6px; }
+    .wb-day { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 150px; padding: 6px; background: var(--bg-2); border: 1px solid var(--border-2); border-radius: var(--radius); }
+    .wb-day.today { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 9%, var(--bg-2)); }
+    .wb-day.past { opacity: .72; }
+    .wb-dayhead { display: flex; align-items: baseline; gap: 6px; padding: 0 2px 4px; border-bottom: 1px solid var(--border-2); font-size: 12px; color: var(--text-dim); }
+    .wb-dayhead b { font-size: 15px; color: var(--text); }
+    .wb-dayhead i { margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 10.5px; }
+    .wb-day.today .wb-dayhead span, .wb-day.today .wb-dayhead b { color: var(--accent); }
+    .wb-day.drop, .wb-pool.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
+    /* every card the same size */
+    .wb-card { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; grid-template-rows: 34px 24px; column-gap: 5px; row-gap: 2px; height: 74px; box-sizing: border-box; padding: 6px 4px 6px 6px;
+      background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tc, var(--border)); border-radius: var(--radius); overflow: hidden; }
+    .wb-card[draggable="true"] { cursor: grab; }
+    .wb-card.dragging { opacity: .4; }
+    .wb-card .tick { width: 18px; height: 18px; min-height: 0; margin-top: 1px; padding: 0; border-radius: 50%; border: 2px solid var(--tc, var(--border)); background: none; color: transparent; font-size: 11px; line-height: 1; cursor: pointer; }
+    .wb-card.done .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .wb-card .tick.doing { border-color: var(--gold); background: linear-gradient(90deg, var(--gold) 50%, transparent 50%); }
+    .wb-title { min-width: 0; height: 34px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; font-size: 12.5px; line-height: 17px; overflow: hidden; cursor: pointer; display: flex; align-items: flex-start; }
+    .wb-title span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+    .wb-card.done .wb-title span { text-decoration: line-through; color: var(--text-dim); }
+    .wb-card > .kebab { width: 16px; height: 34px; font-size: 16px; }
+    .wb-line { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+    .wb-note { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); }
+    .wb-line .qbtn { height: 22px; padding: 0 7px; font-size: 11px; }
+    .wb-line .prog { gap: 4px; } .wb-line .prog b { flex-basis: 28px; font-size: 10px; }
+    @media (max-width: 760px) {
+      .wb-days { grid-template-columns: minmax(0, 1fr); }
+      .wb-day { min-height: 0; } .wb-day.none:not(.today) { display: none; }
+      .wb-pool { flex-direction: column; gap: 4px; } .wb-label { flex: none; padding: 0; } .wb-poolitems { width: 100%; grid-template-columns: minmax(0, 1fr); }
+    }
     .esheet h2 { margin: 0; font-family: var(--font-display); font-size: 1.2rem; }
     .esheet label { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; color: var(--text-dim); font-weight: 600; }
     .esheet input, .esheet select, .esheet textarea { font: inherit; font-size: 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-height: 46px; width: 100%; }
@@ -245,6 +287,7 @@
   </header>
 
   <main>
+   <section class="wb" id="weekboard" hidden aria-label="This week"></section>
    <div class="layout">
     <section class="col-main">
     <div class="quick-row">
@@ -376,7 +419,7 @@
       // tasks that started today or in the last 60 days, plus multi-day tasks still running
       tasks: once(async () => {
         const [recent, spans] = await Promise.all([
-          sb.from("tasks").select("*").not("period_start", "is", null).lte("period_start", TODAY).gte("period_start", addDaysISO(TODAY, -60)),
+          sb.from("tasks").select("*").not("period_start", "is", null).lte("period_start", TasksCore.addDays(TasksCore.weekStart(TODAY), 6)).gte("period_start", addDaysISO(TODAY, -60)),
           sb.from("tasks").select("*").not("end_on", "is", null).lte("period_start", TODAY).gte("end_on", TODAY),
         ]);
         if (recent.error) throw recent.error;
@@ -576,11 +619,7 @@
       if (ready && !pendingTasks.length && !pendingCore.length && !pendingHabits.length) {
         list.append(el("div", { class: "allgood" }, el("b", {}, "All done for today"), el("span", {}, "Nice work. Check Progress to see how the week is going.")));
       }
-      const week = state.week.filter((t) => !t.done_at).sort(byOrder);
-      if (week.length) {
-        list.append(el("div", { class: "sect" }, "This week"));
-        appendGrouped(list, week.map((t) => [t, ""]), "w");
-      }
+      renderWeekBoard();
       if (ongoing.length) {
         list.append(el("div", { class: "sect" }, "Ongoing"));
         list.append(rgroup(ongoing.map((t) => taskItem(t))));
@@ -741,6 +780,66 @@
       if (!quiet) { render(); loadProjects().then(render); }
       return true;
     }
+    // ---------- this week: seven days side by side, with the no-day-yet list above ----------
+    let wbFold = false, wbDrag = null;
+    try { wbFold = localStorage.getItem("home.weekfold") === "1"; } catch (_) {}
+    function weekCard(t, day) {
+      const pooled = !day, multi = isMulti(t), c = hexOf(colorOf(t)), proj = t._root || t._parent || "";
+      const st = stOf(t), slider = TasksCore.usesSlider(t) && !t._kids ? UI.slider(TasksCore.pctOf(t), (v) => saveTaskState(t, TasksCore.progressPatch(t, v)), `Progress of "${t.title}"`) : null;
+      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => TasksCore.addDays(WEEK, i)).filter((d) => d >= TODAY && d !== day);
+      const note = multi ? "⚑ due" : pooled && t.week_of < WEEK ? "from last week" : proj;
+      const card = el("div", { class: "wb-card" + (t.done_at ? " done" : "") + (c ? " tinted" : ""), title: (proj ? proj + " › " : "") + t.title, ...(c ? { style: `--tc: ${c}` } : {}) },
+        el("button", { class: "tick" + (st === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
+        el("button", { class: "wb-title", type: "button", onclick: () => openEdit(t) }, el("span", {}, t.title)),
+        UI.kebab(() => [
+          !t.done_at && !t._kids && !TasksCore.usesSlider(t) ? { label: st === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, st === "doing" ? "todo" : "doing") } : null,
+          ...(t.done_at || multi ? [] : days.map((d) => ({ label: d === TODAY ? "Move to today" : `Move to ${new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "long" })}`, fn: () => moveToDay(t, d) }))),
+          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => toWeek(t) } : null,
+          t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
+          { label: "Edit", fn: () => openEdit(t) },
+          { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`),
+        el("div", { class: "wb-line" }, pooled && !t.done_at ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "", slider || el("span", { class: "wb-note" }, note)));
+      if (!t.done_at && !multi) {
+        card.draggable = true;
+        card.addEventListener("dragstart", (e) => { wbDrag = t; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(t.id)); });
+        card.addEventListener("dragend", () => { wbDrag = null; card.classList.remove("dragging"); });
+      }
+      return card;
+    }
+    const moveToDay = (t, d) => relocate(t, { period_start: d, end_on: null, week_of: WEEK });
+    function dropZone(node, fn) {
+      node.addEventListener("dragover", (e) => { if (wbDrag) { e.preventDefault(); node.classList.add("drop"); } });
+      node.addEventListener("dragleave", (e) => { if (!node.contains(e.relatedTarget)) node.classList.remove("drop"); });
+      node.addEventListener("drop", (e) => { e.preventDefault(); node.classList.remove("drop"); const t = wbDrag; wbDrag = null; if (t) fn(t); });
+    }
+    function renderWeekBoard() {
+      const box = $("weekboard");
+      if (state.tasks === null) { box.hidden = true; return; }
+      box.hidden = false; box.innerHTML = "";
+      const end = TasksCore.addDays(WEEK, 6), pool = state.week.filter((t) => !t.done_at).sort(byOrder);
+      const onDay = (d) => state.tasks.filter((t) => (isMulti(t) ? endDate(t) === d : t.period_start === d)).sort(byOrder);
+      const all = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = TasksCore.addDays(WEEK, i); return { d, items: onDay(d) }; });
+      const planned = all.flatMap((x) => x.items), done = planned.filter((t) => t.done_at).length;
+      box.append(el("div", { class: "wb-head" },
+        el("button", { type: "button", class: "wb-fold", "aria-expanded": String(!wbFold), onclick: () => { wbFold = !wbFold; try { localStorage.setItem("home.weekfold", wbFold ? "1" : "0"); } catch (_) {} renderWeekBoard(); } }, (wbFold ? "▸ " : "▾ ") + "This week"),
+        el("span", { class: "wb-range" }, `${shortDate(WEEK)} – ${shortDate(end)}`),
+        el("span", { class: "wb-sum" }, `${done}/${planned.length} done on days · ${pool.length} without a day`)));
+      if (wbFold) return;
+      const poolRow = el("div", { class: "wb-pool" }, el("div", { class: "wb-label" }, "No day yet"),
+        el("div", { class: "wb-poolitems" }, pool.length ? pool.map((t) => weekCard(t, null)) : el("span", { class: "wb-empty" }, "Send sub-tasks here with → Week, or drag a task back from a day.")));
+      dropZone(poolRow, (t) => { if (t.period_start) toWeek(t); });
+      const grid = el("div", { class: "wb-days" });
+      for (const { d, items } of all) {
+        const date = new Date(d + "T00:00");
+        const col = el("div", { class: "wb-day" + (d === TODAY ? " today" : d < TODAY ? " past" : "") + (items.length ? "" : " none") },
+          el("div", { class: "wb-dayhead" }, el("span", {}, date.toLocaleDateString(undefined, { weekday: "short" })), el("b", {}, String(date.getDate())),
+            items.length ? el("i", {}, `${items.filter((t) => t.done_at).length}/${items.length}`) : ""),
+          items.map((t) => weekCard(t, d)));
+        if (d >= TODAY) dropZone(col, (t) => { if (t.period_start !== d) moveToDay(t, d); });
+        grid.append(col);
+      }
+      box.append(poolRow, el("div", { class: "wb-scroll" }, grid));
+    }
     // plain tasks first, then the sub-tasks under their project's header
     function appendGrouped(list, pairs, prefix) {
       const inProj = ([t]) => !!(t.parent_id && t._rootId && state.projects.get(t._rootId));
@@ -866,7 +965,7 @@
       if (t.parent_id) TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
       if (now && !was && t.recur) {
         const row = await TasksCore.spawnNext(sb, t, state.tasks);
-        if (row && row.period_start <= TODAY) { state.tasks.push(row); render(); }
+        if (row && row.period_start <= TasksCore.addDays(WEEK, 6)) { state.tasks.push(row); render(); }
       }
     }
     async function deleteTask(t) {
