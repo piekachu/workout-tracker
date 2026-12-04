@@ -573,7 +573,8 @@
         streakBadge(h.streak || 0, "d"));
     }
 
-    function render() {
+    function render() { UI.keepScroll(paint); }
+    function paint() {
       const T = state.tasks || [];
       const overdue = T.filter((t) => t.period_start && endDate(t) < TODAY && !t.done_at).sort(byOrder);
       const today = T.filter((t) => t.period_start === TODAY).sort(byOrder);
@@ -838,7 +839,7 @@
         if (d >= TODAY) dropZone(col, (t) => { if (t.period_start !== d) moveToDay(t, d); });
         grid.append(col);
       }
-      box.append(poolRow, el("div", { class: "wb-scroll" }, grid));
+      box.append(poolRow, el("div", { class: "wb-scroll", "data-scroll": "week-board" }, grid));
     }
     // plain tasks first, then the sub-tasks under their project's header
     function appendGrouped(list, pairs, prefix) {

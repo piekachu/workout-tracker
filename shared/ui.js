@@ -46,6 +46,15 @@ const UI = (() => {
     b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
     return b;
   }
+  // run a re-render without losing where the page and its [data-scroll="key"] panels were scrolled to
+  const scrolls = new Map();
+  function keepScroll(redraw) {
+    const x = window.scrollX, y = window.scrollY;
+    document.querySelectorAll("[data-scroll]").forEach((n) => scrolls.set(n.dataset.scroll, [n.scrollLeft, n.scrollTop]));
+    redraw();
+    document.querySelectorAll("[data-scroll]").forEach((n) => { const p = scrolls.get(n.dataset.scroll); if (p) { n.scrollLeft = p[0]; n.scrollTop = p[1]; } });
+    if (window.scrollY !== y || window.scrollX !== x) window.scrollTo(x, y);
+  }
   // drag rows (by their ".drag-h" grip) up and down inside `container`; onDrop gets the ids in the new order
   function reorder(container, { item, onDrop }) {
     container.addEventListener("pointerdown", (e) => {
@@ -113,5 +122,5 @@ const UI = (() => {
     sync(false);
     return (hex) => { if (hex && /^#[0-9a-fA-F]{6}$/.test(hex)) { [H, S, L] = hexHsl(hex); L = Math.max(10, Math.min(90, L)); on = true; } else on = false; sync(false); };
   }
-  return { menu, kebab, slider, quick, reorder, closeMenu, colorPicker, hslHex, hexHsl };
+  return { menu, kebab, slider, quick, keepScroll, reorder, closeMenu, colorPicker, hslHex, hexHsl };
 })();

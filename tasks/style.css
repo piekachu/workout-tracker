@@ -389,3 +389,6 @@ textarea { resize: vertical; }
 .lane-col { flex-basis: 320px !important; width: 320px !important; }
 @media (max-width: 760px) { .lane-col { flex-basis: min(320px, 88vw) !important; width: min(320px, 88vw) !important; } }
 .pt-sub .qbtn { padding: 0 7px; }
+
+/* no snapping: after a button press the columns stay exactly where they were */
+.lane-cols, .lane-col { scroll-snap-type: none !important; scroll-snap-align: none !important; }

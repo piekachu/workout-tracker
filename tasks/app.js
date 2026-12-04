@@ -176,7 +176,8 @@ function syncPasteUi() {
   const b = document.getElementById("add-paste"); if (!b) return;
   b.hidden = !canPaste(null); if (clip) b.textContent = "Paste";
 }
-function render() {
+function render() { UI.keepScroll(paint); }
+function paint() {
   syncPasteUi();
   reindex();
   document.querySelectorAll("#view-btns button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
@@ -428,7 +429,7 @@ function nestedCard(r) {
     el("div", { class: "pc-stats" }, stats));
   const card = el("section", { class: "pcard lane" + colorClass(r) + (r.done_at ? " done" : ""), ...colorStyle(r) }, head);
   if (open) {
-    const cols = el("div", { class: "lane-cols" });
+    const cols = el("div", { class: "lane-cols", "data-scroll": `lane-${r.id}` });
     for (const k of kids(r)) {
       const col = el("div", { class: "lane-col" + colorClass(k) + (k.done_at ? " done" : ""), ...colorStyle(k) }, nodeRow(k, 1));
       if (addingUnder === k.id) col.append(addBox(k, 2));
