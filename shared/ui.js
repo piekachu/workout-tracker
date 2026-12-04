@@ -43,7 +43,7 @@ const UI = (() => {
   // a small always-visible button for the actions used most
   function quick(text, title, fn) {
     const b = document.createElement("button"); b.type = "button"; b.className = "qbtn"; b.textContent = text; b.title = title; b.setAttribute("aria-label", title);
-    b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
+    b.addEventListener("click", (e) => { e.stopPropagation(); fn(b); });
     return b;
   }
   // run a re-render without losing where the page and its [data-scroll="key"] panels were scrolled to

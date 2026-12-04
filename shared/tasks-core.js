@@ -77,5 +77,15 @@ window.TasksCore = (function () {
   // switching a task between the slider and the button keeps where it was
   const modePatch = (t, slider) => (slider ? { progress: t.done_at ? 100 : t.in_progress ? 50 : 0 } : { progress: null, in_progress: !t.done_at && (t.progress || 0) > 0 });
 
-  return { usesSlider, pctOf, statusPatch, progressPatch, modePatch, syncParents, pad, localISO, parse, addDays, firstOf, addMonths, weekStart, periodStart, nextPeriod, spawnNext };
+  // Remember how far a task got on a day: from where it started that day to where it is now.
+  async function logProgress(sb, id, day, before, after) {
+    const { data } = await sb.from("task_log").select("from_pct").eq("task_id", id).eq("done_on", day).maybeSingle();
+    const from = data ? data.from_pct : before;
+    const q = after > from ? sb.from("task_log").upsert({ task_id: id, done_on: day, from_pct: from, to_pct: after }, { onConflict: "task_id,done_on" })
+      : sb.from("task_log").delete().eq("task_id", id).eq("done_on", day);         // undone again: nothing to remember
+    const { error } = await q;
+    return !error;
+  }
+
+  return { logProgress, usesSlider, pctOf, statusPatch, progressPatch, modePatch, syncParents, pad, localISO, parse, addDays, firstOf, addMonths, weekStart, periodStart, nextPeriod, spawnNext };
 })();

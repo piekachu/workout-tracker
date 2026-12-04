@@ -108,6 +108,17 @@ async function load() {
   if (error) { toast("Couldn't load tasks"); return; }
   tasks = data || [];
   render();
+  await loadLog(); render();
+}
+// how far tasks got, day by day (last few months)
+let taskLog = [];
+async function loadLog() {
+  const { data } = await sb.from("task_log").select("task_id, done_on, from_pct, to_pct").gte("done_on", addDays(TODAY, -120)).order("done_on");
+  taskLog = data || [];
+}
+async function noteProgress(t, before) {
+  if (pctOf(t) === before) return;
+  await TasksCore.logProgress(sb, t.id, TODAY, before, pctOf(t)); await loadLog(); render();
 }
 
 // open first, then timed, then creation order
@@ -246,6 +257,8 @@ function renderWeek(c) {
     const day = addDays(mon, i);
     const rows = [...sorted(tasks.filter((t) => isMulti(t) && endDate(t) === day)).map((t) => taskRow(t, { dueTag: true })),
       ...startingOn(day).filter((t) => !isMulti(t)).map((t) => taskRow(t))];
+    const here = new Set([...tasks.filter((t) => (isMulti(t) ? endDate(t) : t.period_start) === day)].map((t) => t.id));
+    taskLog.filter((l) => l.done_on === day && !here.has(l.task_id)).forEach((l) => { const r = logRow(l); if (r) rows.push(r); });
     c.append(group(fmt(day, { weekday: "short", month: "short", day: "numeric" }), rows,
       { today: day === TODAY, empty: "—", action: { label: "Open ›", fn: () => { view = "day"; anchor = day; render(); } } }));
   }
@@ -460,9 +473,11 @@ async function saveState(t, patch) {
   const prev = { done_at: t.done_at, in_progress: t.in_progress, progress: t.progress }, was = !!t.done_at;
   if (patch.done_at && inPool(t)) patch = { ...patch, period_start: TODAY };      // finished straight from the week list: it counts for today
   prev.period_start = t.period_start;
+  const before = pctOf(t);
   Object.assign(t, patch); render();
   const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
   if (error) { Object.assign(t, prev); render(); toast("Couldn't save — check your connection"); return; }
+  await noteProgress(t, before);
   await syncUp(t);
   if (!was && t.done_at && t.recur) await spawnNext(t);
 }
@@ -477,6 +492,23 @@ async function relocate(t, patch, msg) {
 const OFF_DAY = { period_start: null, end_on: null, start_time: null, end_time: null };
 const sendBack = (t) => relocate(t, { ...OFF_DAY, week_of: null }, `"${t.title}" is back in Sub-tasks`);
 const toWeek = (t) => relocate(t, { ...OFF_DAY, week_of: weekStart(TODAY) }, `"${t.title}" is on this week's list`);
+function askWeek(t, anchor) {
+  const cur = pctOf(t);
+  if (t.done_at || taskLog.some((l) => l.task_id === t.id && l.done_on === TODAY)) return toWeek(t);
+  UI.menu(anchor, [{ label: cur ? `No more progress — keep ${cur}%` : "Nothing done — just move", fn: () => toWeek(t) },
+    ...[25, 50, 75].filter((v) => v > cur).map((v) => ({ label: `${v}% done — move`, fn: async () => { await setProgress(t, v); await toWeek(t); } })),
+    { label: "Finished — mark done", fn: () => setStatus(t, "done") }]);
+}
+const weekday = (iso) => fmt(iso, { weekday: "short" });
+// a day's entry for a task that has since moved elsewhere
+function logRow(l) {
+  const t = tasks.find((x) => x.id === l.task_id); if (!t) return null;
+  return el("div", { class: "task logrow" + colorClass(t), ...colorStyle(t) },
+    el("span", { class: "pie", style: `--v: ${l.to_pct}%`, "aria-hidden": "true" }),
+    el("div", { class: "mid" },
+      el("button", { class: "main", type: "button", title: t.title, onclick: () => openSheet(t) }, el("div", { class: "title" }, t.title), el("div", { class: "desc" }, `${l.to_pct}% done · +${l.to_pct - l.from_pct}% on ${weekday(l.done_on)}`)),
+      el("div", { class: "line3" }, el("span", { class: "bar" }, el("i", { style: `width:${l.to_pct}%` })))));
+}
 const inPool = (t) => !t.period_start && !!t.week_of;
 const weekPool = () => sorted(tasks.filter((t) => inPool(t) && !t.done_at));
 const weekTag = (t) => (inPool(t) && !t.done_at ? (t.week_of < weekStart(TODAY) ? "from last week" : "this week") : "");
@@ -484,7 +516,7 @@ const weekTag = (t) => (inPool(t) && !t.done_at ? (t.week_of < weekStart(TODAY) 
 function quickFor(t) {
   if (kids(t).length || t.done_at) return [];
   const today = () => UI.quick("→ Today", "Send to today", () => schedule(t, TODAY));
-  const week = (label) => UI.quick(label, "Send to this week", () => toWeek(t));
+  const week = (label) => UI.quick(label, "Send to this week", (b) => (t.period_start === TODAY ? askWeek(t, b) : toWeek(t)));
   if (inPool(t)) return t.parent_id ? [today(), UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t))] : [today()];
   if (!t.period_start) return [week("→ Week"), today()];
   if (isMulti(t)) return [];
@@ -573,6 +605,8 @@ function openSheet(t) {
   setColor(t.color || ""); $("f-recur").value = t.recur || ""; $("f-status").value = statusOf(t); $("f-status").disabled = !!kids(t).length;
   sheetProgress = usesSlider(t) ? pctOf(t) : null; $("f-useprog").checked = sheetProgress !== null; $("f-useprog-row").hidden = !!kids(t).length; syncProgUi();
   $("f-unsched-row").hidden = !(t.parent_id || t.week_of); $("f-unsched").checked = !!(t.parent_id || t.week_of) && !t.period_start; $("f-date").disabled = $("f-unsched").checked;
+  const hist = taskLog.filter((l) => l.task_id === t.id);
+  $("f-hist").hidden = !hist.length; $("f-hist").textContent = hist.slice(-8).map((l) => `${fmt(l.done_on, { weekday: "short", month: "short", day: "numeric" })}: ${l.from_pct}% → ${l.to_pct}%`).join("\n");
   renderKidsList(t); syncDateUi(); syncPasteUi(); $("sheet").hidden = false;
 }
 {
@@ -636,7 +670,9 @@ $("edit-form").addEventListener("submit", async (e) => {
   }
   const { data, error } = await sb.from("tasks").update(patch).eq("id", t.id).select().single();
   if (error) { toast("Couldn't save"); return; }
+  const before = pctOf(t);
   Object.assign(t, data); closeSheet(); render();
+  await noteProgress(t, before);
   await syncUp(t);
   if (becameDone && t.recur) await spawnNext(t);
 });

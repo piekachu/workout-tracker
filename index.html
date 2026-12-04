@@ -216,6 +216,13 @@
     .wb-card > .kebab { width: 16px; height: 34px; font-size: 16px; }
     .wb-line { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
     .wb-note { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); }
+    .wb-log { border-style: dashed; border-left-style: solid; background: transparent; }
+    .wb-pie { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: conic-gradient(var(--tc, var(--accent)) var(--v), var(--border) 0); }
+    .wb-log .wb-title { color: var(--text-dim); }
+    .wb-bar { flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .wb-bar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
+    .wb-log .wb-note { flex: 0 0 auto; color: var(--text-dim); }
+    .wb-note.tag { flex: 0 0 auto; color: var(--text-dim); }
     .wb-line .qbtn { height: 22px; padding: 0 7px; font-size: 11px; }
     .wb-line .prog { gap: 4px; } .wb-line .prog b { flex-basis: 28px; font-size: 10px; }
     @media (max-width: 760px) {
@@ -499,7 +506,7 @@
       { key: "workout", name: "Workout",         href: "workout/", cta: "Log" },
       { key: "expenses", name: "Daily expenses",  href: "expenses/", cta: "Log" },
     ];
-    const state = { week: [], projects: new Map(), projFold: new Set(), core: {}, tasks: null, backlog: [], custom: [], vocabAct: {}, jpAct: {}, kanaDays: new Set(), habitLogByDay: {}, doneByDay: {}, sessions7: 0, sessionsPrev: 0, spend: { now: 0, prev: 0 }, expDays: new Set() };   // core[key] = { done, sub, streak }
+    const state = { log: [], week: [], projects: new Map(), projFold: new Set(), core: {}, tasks: null, backlog: [], custom: [], vocabAct: {}, jpAct: {}, kanaDays: new Set(), habitLogByDay: {}, doneByDay: {}, sessions7: 0, sessionsPrev: 0, spend: { now: 0, prev: 0 }, expDays: new Set() };   // core[key] = { done, sub, streak }
     const timeOf = (t) => (t.start_time ? t.start_time.slice(0, 5) : "");
     const byOrder = (a, b) => (!!a.done_at - !!b.done_at) || ((a.sort_order ?? 1e15) - (b.sort_order ?? 1e15)) || ((a.start_time || "99") < (b.start_time || "99") ? -1 : (a.start_time || "99") > (b.start_time || "99") ? 1 : 0) || (a.id - b.id);
     let doneOpen = false;   // keep the "Done today" drawer open across re-renders
@@ -546,7 +553,7 @@
           el("button", { class: "open", type: "button", title: t.notes ? `${t.title}\n\n${t.notes}` : t.title, onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, t.notes || "")),
           el("div", { class: "line3" }, slider || "", el("div", { class: "tchips" }, chips))),
         !t.done_at && (pooled || tag === "overdue") ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
-        !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", () => toWeek(t)) : "",
+        !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", (b) => askWeek(t, b)) : "",
         !t.done_at && pooled && t.parent_id ? UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t)) : "",
         UI.kebab(() => [
           !t._kids && !TasksCore.usesSlider(t) && stOf(t) !== "done" ? { label: stOf(t) === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, stOf(t) === "doing" ? "todo" : "doing") } : null,
@@ -788,24 +795,37 @@
       const pooled = !day, multi = isMulti(t), c = hexOf(colorOf(t)), proj = t._root || t._parent || "";
       const st = stOf(t), slider = TasksCore.usesSlider(t) && !t._kids ? UI.slider(TasksCore.pctOf(t), (v) => saveTaskState(t, TasksCore.progressPatch(t, v)), `Progress of "${t.title}"`) : null;
       const days = [0, 1, 2, 3, 4, 5, 6].map((i) => TasksCore.addDays(WEEK, i)).filter((d) => d >= TODAY && d !== day);
-      const note = multi ? "⚑ due" : pooled && t.week_of < WEEK ? "from last week" : proj;
-      const card = el("div", { class: "wb-card" + (t.done_at ? " done" : "") + (c ? " tinted" : ""), title: (proj ? proj + " › " : "") + t.title, ...(c ? { style: `--tc: ${c}` } : {}) },
+      const hist = state.log.filter((l) => l.task_id === t.id), here = hist.find((l) => l.done_on === day), last = hist[hist.length - 1];
+      const note = multi ? "⚑ due" : here ? `+${here.to_pct - here.from_pct}% → ${here.to_pct}%` : pooled && last ? `${last.to_pct}% · ${weekday(last.done_on)}` : pooled && t.week_of < WEEK ? "from last week" : proj;
+      const card = el("div", { class: "wb-card" + (t.done_at ? " done" : "") + (c ? " tinted" : ""), title: [(proj ? proj + " › " : "") + t.title, ...hist.map(histText)].join("\n"), ...(c ? { style: `--tc: ${c}` } : {}) },
         el("button", { class: "tick" + (st === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
         el("button", { class: "wb-title", type: "button", onclick: () => openEdit(t) }, el("span", {}, t.title)),
         UI.kebab(() => [
           !t.done_at && !t._kids && !TasksCore.usesSlider(t) ? { label: st === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, st === "doing" ? "todo" : "doing") } : null,
           ...(t.done_at || multi ? [] : days.map((d) => ({ label: d === TODAY ? "Move to today" : `Move to ${new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "long" })}`, fn: () => moveToDay(t, d) }))),
-          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => toWeek(t) } : null,
+          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => (day === TODAY ? askWeek(t, card) : toWeek(t)) } : null,
           t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Edit", fn: () => openEdit(t) },
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`),
-        el("div", { class: "wb-line" }, pooled && !t.done_at ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "", slider || el("span", { class: "wb-note" }, note)));
+        el("div", { class: "wb-line" }, pooled && !t.done_at ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "", slider || "", !slider || here || (pooled && last) ? el("span", { class: "wb-note" + (slider ? " tag" : "") }, slider ? (here ? `+${here.to_pct - here.from_pct}%` : weekday(last.done_on)) : note) : ""));
       if (!t.done_at && !multi) {
         card.draggable = true;
         card.addEventListener("dragstart", (e) => { wbDrag = t; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(t.id)); });
         card.addEventListener("dragend", () => { wbDrag = null; card.classList.remove("dragging"); });
       }
       return card;
+    }
+    const weekday = (iso) => new Date(iso + "T00:00").toLocaleDateString(undefined, { weekday: "short" });
+    const histText = (l) => `${weekday(l.done_on)}: ${l.from_pct}% → ${l.to_pct}%`;
+    // what got done on a day by a task that has since moved elsewhere
+    function logCard(l) {
+      const t = [...(state.tasks || []), ...state.week, ...state.backlog].find((x) => x.id === l.task_id) || l.tasks;
+      const c = hexOf(colorOf(t)) || hexOf(t.color);
+      return el("div", { class: "wb-card wb-log" + (c ? " tinted" : ""), title: `${t.title}\n${histText(l)}`, ...(c ? { style: `--tc: ${c}` } : {}) },
+        el("span", { class: "wb-pie", style: `--v: ${l.to_pct}%`, "aria-hidden": "true" }),
+        el("button", { class: "wb-title", type: "button", onclick: () => openEdit(t) }, el("span", {}, t.title)),
+        el("span"),
+        el("div", { class: "wb-line" }, el("span", { class: "wb-bar" }, el("i", { style: `width:${l.to_pct}%` })), el("span", { class: "wb-note" }, `${l.to_pct}% · +${l.to_pct - l.from_pct}%`)));
     }
     const moveToDay = (t, d) => relocate(t, { period_start: d, end_on: null, week_of: WEEK });
     function dropZone(node, fn) {
@@ -832,10 +852,11 @@
       const grid = el("div", { class: "wb-days" });
       for (const { d, items } of all) {
         const date = new Date(d + "T00:00");
-        const col = el("div", { class: "wb-day" + (d === TODAY ? " today" : d < TODAY ? " past" : "") + (items.length ? "" : " none") },
+        const logs = state.log.filter((l) => l.done_on === d && l.tasks && !items.some((t) => t.id === l.task_id));
+        const col = el("div", { class: "wb-day" + (d === TODAY ? " today" : d < TODAY ? " past" : "") + (items.length || logs.length ? "" : " none") },
           el("div", { class: "wb-dayhead" }, el("span", {}, date.toLocaleDateString(undefined, { weekday: "short" })), el("b", {}, String(date.getDate())),
             items.length ? el("i", {}, `${items.filter((t) => t.done_at).length}/${items.length}`) : ""),
-          items.map((t) => weekCard(t, d)));
+          items.map((t) => weekCard(t, d)), logs.map(logCard));
         if (d >= TODAY) dropZone(col, (t) => { if (t.period_start !== d) moveToDay(t, d); });
         grid.append(col);
       }
@@ -895,6 +916,13 @@
     const OFF_DAY = { period_start: null, end_on: null, start_time: null, end_time: null };
     const toToday = (t) => relocate(t, { period_start: TODAY, end_on: null });
     const toWeek = (t) => relocate(t, { ...OFF_DAY, week_of: WEEK }, `"${t.title}" is on this week's list`);
+    function askWeek(t, anchor) {
+      const cur = TasksCore.pctOf(t);
+      if (t.done_at || t._kids || state.log.some((l) => l.task_id === t.id && l.done_on === TODAY)) return toWeek(t);
+      UI.menu(anchor, [{ label: cur ? `No more progress — keep ${cur}%` : "Nothing done — just move", fn: () => toWeek(t) },
+        ...[25, 50, 75].filter((v) => v > cur).map((v) => ({ label: `${v}% done — move`, fn: async () => { await saveTaskState(t, TasksCore.progressPatch(t, v)); await toWeek(t); } })),
+        { label: "Finished — mark done", fn: () => setTaskStatus(t, "done") }]);
+    }
     const sendBack = (t) => relocate(t, { ...OFF_DAY, week_of: null }, `"${t.title}" is back in Sub-tasks`);
     async function pullNextEach() {
       const firsts = [], seen = new Set();
@@ -963,6 +991,7 @@
       adj(1); place(t); render();
       const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
       if (error) { Object.assign(t, prev); adj(-1); place(t); render(); toast("Couldn't save — check your connection"); return; }
+      if (TasksCore.pctOf(t) !== wasPct) { await TasksCore.logProgress(sb, t.id, TODAY, wasPct, TasksCore.pctOf(t)); await loadLog(); render(); }
       if (t.parent_id) TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
       if (now && !was && t.recur) {
         const row = await TasksCore.spawnNext(sb, t, state.tasks);
@@ -1131,10 +1160,14 @@
         roots.forEach((r, id) => { const l = leaves(id); state.projects.set(id, { ...r, total: l.length, done: l.filter((k) => k.done_at).length, units: l.reduce((n, k) => n + TasksCore.pctOf(k), 0) / 100 }); });
       } catch (_) { /* the header just won't show */ }
     }
+    function loadLog() {
+      return sb.from("task_log").select("task_id, done_on, from_pct, to_pct, tasks(*)").gte("done_on", WEEK).lte("done_on", TasksCore.addDays(WEEK, 6)).order("done_on")
+        .then(({ data }) => { state.log = data || []; }).catch(() => { state.log = []; });
+    }
     function loadTasks() { return SRC.tasks().then((rows) => { state.tasks = rows; }).catch(() => { state.tasks = []; }).then(loadProjects); }
 
     render();
-    [loadTasks, loadRecent, loadVocab, loadWorkout, loadCustom, loadSpend, loadBacklog, loadSpans].forEach((f) => f().then(render));
+    [loadTasks, loadLog, loadRecent, loadVocab, loadWorkout, loadCustom, loadSpend, loadBacklog, loadSpans].forEach((f) => f().then(render));
     window.addEventListener("resize", (() => { let w = innerWidth; return () => { if ((innerWidth < 640) !== (w < 640)) { w = innerWidth; render(); } }; })());
 
     // A tab left open past midnight should roll over to the new day.

@@ -392,3 +392,11 @@ textarea { resize: vertical; }
 
 /* no snapping: after a button press the columns stay exactly where they were */
 .lane-cols, .lane-col { scroll-snap-type: none !important; scroll-snap-align: none !important; }
+
+/* progress history */
+.hist { white-space: pre-line; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; color: var(--text-dim); }
+.task.logrow { border-style: dashed; border-left-style: solid; background: transparent; }
+.task.logrow .title { color: var(--text-dim); }
+.task.logrow .pie { flex: 0 0 26px; height: 26px; border-radius: 50%; background: conic-gradient(var(--tc, var(--accent)) var(--v), var(--border) 0); }
+.task.logrow .bar { flex: 1 1 auto; max-width: 260px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.task.logrow .bar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
