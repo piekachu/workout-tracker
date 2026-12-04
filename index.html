@@ -34,9 +34,39 @@
     .hero h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 2rem; letter-spacing: -.02em; line-height: 1.1; }
     .hero .date { color: var(--text-dim); font-size: .92rem; margin-top: 3px; }
     .hero .sub { color: var(--text-2); font-size: .95rem; margin-top: 8px; }
-    #hero-ring { flex: 0 0 auto; }
     @media (min-width: 980px) { .hero h1 { font-size: 2.5rem; } }
     .hero-wrap { margin-bottom: 14px; }
+
+    /* ---- statistics row ---- */
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+    @media (min-width: 760px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1240px) { .stats { grid-template-columns: 1fr 1.75fr 1fr 1fr 1fr 1fr; } }
+    .sc { display: flex; flex-direction: column; gap: 6px; min-width: 0; height: 148px; padding: 12px 13px; overflow: hidden; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
+    a.sc:hover { border-color: var(--accent); }
+    .sc-label { display: flex; justify-content: space-between; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
+    .sc-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; }
+    .sc-big { font-family: var(--font-display); font-size: 1.85rem; font-weight: 600; line-height: 1.1; }
+    .sc-big small { font-size: .95rem; font-weight: 500; color: var(--text-dim); margin-left: 2px; }
+    .sc-delta { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); }
+    .sc-delta.up { color: var(--up); } .sc-delta.down { color: var(--down); }
+    .sc-spark { flex: 1 1 0; display: flex; align-items: flex-end; gap: 2px; min-height: 26px; }
+    .sc-spark i { flex: 1 1 0; min-width: 0; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in oklab, var(--accent) 38%, var(--surface)); }
+    .sc-spark i.now { background: color-mix(in oklab, var(--accent) 70%, var(--surface)); }
+    .sc-spark i.today { background: var(--accent); }
+    .sc-spark i.zero { background: var(--border); }
+    .sc-foot { font-size: .76rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sc-foot.alert { color: var(--danger); }
+    .pace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(50px, .8fr) auto; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
+    .pace-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pace-bar { position: relative; height: 7px; border-radius: 99px; background: var(--border); }
+    .pace-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--tc, var(--accent)); }
+    .pace-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }
+    .pace-state { min-width: 98px; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+    .pace-state.bad { color: var(--danger); }
+    .pace-list { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+    @media (min-width: 760px) and (max-width: 1239px) { .sc.wide { grid-column: span 1; } }
+    @media (max-width: 759px) { .sc.wide { grid-column: 1 / -1; order: -1; } .sc:last-child { grid-column: 1 / -1; } }
 
     /* ---- quick add ---- */
     .quick { display: flex; gap: 8px; margin-bottom: 18px; }
@@ -112,9 +142,6 @@
 
     /* ---- revamp: task cards, pull panel, habits panel, edit sheet ---- */
     .hero h1 { font-size: 1.9rem; }
-    .hero-stats { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px; }
-    .hstat { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--border); font-size: .82rem; color: var(--text-dim); }
-    .hstat b { font-family: var(--font-mono); font-size: .95rem; color: var(--text); font-weight: 600; }
     .quick-row { display: flex; gap: 8px; }
     .quick-row .quick { flex: 1 1 auto; margin-bottom: 0; }
     .pull-btn { flex: 0 0 auto; height: 50px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
@@ -287,16 +314,14 @@
 <nav class="site-nav" id="site-nav" data-root="./" aria-label="Main"></nav>
 <script src="./shared/nav.js"></script>
 <script src="./shared/ui.js"></script>
-  <div class="ticker" id="ticker" aria-label="Key figures"><div class="ticker-track" id="ticker-track"></div></div>
   <header>
     <div class="hero hero-wrap">
       <div>
         <h1 id="greet">Today</h1>
         <div class="date" id="today-date"></div>
-        <div class="hero-stats" id="hero-stats" aria-live="polite"></div>
       </div>
-      <div id="hero-ring" class="ring-host"></div>
     </div>
+    <section class="stats" id="stats" aria-label="Statistics"></section>
   </header>
 
   <main>
@@ -468,13 +493,13 @@
         return rows.map((r) => { const root = rootOf(r), par = parents.get(r.parent_id); return { ...r, _parent: par ? par.title : "", _pcolor: par ? par.color : null, _root: root ? root.title : "", _rootId: root ? root.id : r.parent_id, _rootDone: !!(root && root.done_at) }; })
           .filter((r) => !r._rootDone);
       }),
-      // 60 days of expenses: this week vs the one before (ticker) and the daily-logging streak
+      // 60 days of expenses: this week vs the one before (statistics row) and the daily-logging streak
       spend14: once(async () => {
         const { data, error } = await sb.from("expenses").select("spent_on, amount, kind").gte("spent_on", addDaysISO(TODAY, -60));
         if (error) throw error; return data || [];
       }),
       tasksRecent: once(async () => {
-        const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - 6);
+        const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - 13);
         const { data, error } = await sb.from("tasks").select("done_at").gte("done_at", since.toISOString());
         if (error) throw error; return data || [];
       }),
@@ -607,17 +632,8 @@
       const ready = state.tasks !== null && coreReady;
       const taskTotal = overdue.length + today.length + ongoing.length, taskLeft = taskTotal - doneTasks.length;
       const habitTotal = CORE.length + state.custom.length, habitDone = doneCore.length + doneHabits.length;
-      const size = window.innerWidth < 640 ? 92 : 112;
-      Charts.ring($("hero-ring"), { value: taskTotal ? doneTasks.length : 1, total: taskTotal || 1, size,
-        big: ready ? String(taskLeft) : "…", small: taskLeft === 1 ? "task left" : "tasks left", aria: `${taskLeft} tasks left` });
-      const hs = $("hero-stats"); hs.innerHTML = "";
-      if (ready) {
-        const stat = (n, label) => hs.append(el("span", { class: "hstat" }, el("b", {}, String(n)), label));
-        stat(taskLeft, taskLeft === 1 ? "task left" : "tasks left");
-        stat(habitTotal - habitDone, habitTotal - habitDone === 1 ? "habit left" : "habits left");
-        if (state.backlog.length) stat(state.backlog.length, state.backlog.length === 1 ? "sub-task waiting" : "sub-tasks waiting");
-      }
-      if (ready) renderInsights({ doneN, total, habitDone, habitTotal, taskLeft });
+      if (ready) renderInsights({ doneN, total, habitDone, habitTotal });
+      renderStats(ready ? { taskLeft, taskDone: doneTasks.length, taskTotal, overdue: overdue.length } : null);
 
       const allDone = ready && !pendingTasks.length && !pendingCore.length && !pendingHabits.length;
       const note = !ready ? "" : allDone ? "All done for today. Nice work." : pendingTasks.length ? ""
@@ -655,23 +671,87 @@
       if (!d) return { cls: "", text: "— 0" + unit };
       return { cls: (d > 0) === goodUp ? "up" : "down", text: `${d > 0 ? "▲" : "▼"} ${fmtNum(Math.abs(d)).toLocaleString()}${unit}` };
     }
-    function renderTicker({ habitDone, habitTotal, taskLeft }) {
-      const y = addDaysISO(TODAY, -1);
-      const money = (v) => (v >= 10000 ? Math.round(v / 1000).toLocaleString() + "K" : Math.round(v).toLocaleString());
-      const quotes = [
-        { l: "Tasks left", v: String(taskLeft), href: "tasks/" },
-        { l: "Tasks done", v: String(state.doneByDay[TODAY] || 0), d: deltaOf(state.doneByDay[TODAY] || 0, state.doneByDay[y] || 0), href: "tasks/" },
-        { l: "Habits", v: `${habitDone}/${habitTotal}`, d: deltaOf(habitPct(TODAY), habitPct(y), true, "%"), href: "progress/" },
-        { l: "Vocab", v: String(state.vocabAct[TODAY] || 0), d: deltaOf(state.vocabAct[TODAY] || 0, state.vocabAct[y] || 0), href: "vocab/" },
-        { l: "Vocab streak", v: `${state.core.vocab ? state.core.vocab.streak : 0}d`, href: "vocab/" },
-        { l: "Workouts 7d", v: String(state.sessions7), d: deltaOf(state.sessions7, state.sessionsPrev), href: "workout/" },
-        { l: "Spend 7d", v: money(state.spend.now), d: deltaOf(state.spend.now, state.spend.prev, false, "", money), href: "expenses/" },
-      ];
-      const html = quotes.map((q) => `<a class="ticker-item" href="${q.href}"><span class="t-label">${q.l}</span><span class="t-value">${q.v}</span>${q.d ? `<span class="delta ${q.d.cls}">${q.d.text}</span>` : ""}</a>`).join("");
-      $("ticker-track").innerHTML = html + html;   // twice, so the loop is seamless
+    // ---------------- statistics row ----------------
+    // longest run of consecutive days in a set of dates
+    function bestRun(dates) {
+      let best = 0;
+      for (const d of dates) if (!dates.has(addDaysISO(d, -1))) { let n = 1; while (dates.has(addDaysISO(d, n))) n++; best = Math.max(best, n); }
+      return best;
     }
-    function renderInsights({ doneN, total, habitDone, habitTotal, taskLeft }) {
-      renderTicker({ habitDone, habitTotal, taskLeft });
+    const sum = (a) => a.reduce((x, y) => x + y, 0);
+    const money = (v) => (v >= 10000 ? Math.round(v / 1000).toLocaleString() + "K" : Math.round(v).toLocaleString());
+    const dayName = (d) => new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    // 14 little bars: last week faint, this week stronger, today solid
+    function spark(values, days, tip, max) {
+      const top = max || Math.max(1, ...values);
+      return el("div", { class: "sc-spark", role: "img", "aria-label": "Last 14 days: " + values.map((v) => tip(v)).join(", ") },
+        values.map((v, i) => el("i", { class: !v ? "zero" : days[i] === TODAY ? "today" : i >= 7 ? "now" : "", style: `height: ${v ? Math.max(8, (v / top) * 100) : 4}%`, title: `${dayName(days[i])}: ${tip(v)}` })));
+    }
+    function card(label, note, big, unit, delta, body, foot, href, footCls) {
+      return el(href ? "a" : "div", { class: "sc", ...(href ? { href } : {}) },
+        el("div", { class: "sc-label" }, el("span", {}, label), note ? el("span", {}, note) : ""),
+        el("div", { class: "sc-main" }, el("span", { class: "sc-big" }, big, unit ? el("small", {}, unit) : ""),
+          delta ? el("span", { class: "sc-delta " + delta.cls, title: "Compared with the 7 days before" }, delta.text) : ""),
+        body, el("div", { class: "sc-foot" + (footCls || "") }, foot));
+    }
+    // each running project: how far it is against how much of its time has gone
+    function paceCard() {
+      const list = (state.pace || []).map((p) => {
+        const span = dayDiff(p.end) - dayDiff(p.start), gone = -dayDiff(p.start), late = dayDiff(p.end) < 0;
+        const expected = late ? 1 : span ? Math.max(0, Math.min(1, gone / span)) : 0, gap = p.frac - expected, left = dayDiff(p.end) + 1;
+        return { ...p, expected, gap, late, behind: late || gap < -0.05, need: left > 0 ? ((1 - p.frac) / left) * 100 : 0 };
+      }).sort((a, b) => a.gap - b.gap);
+      const behind = list.filter((p) => p.behind).length;
+      const body = el("div", { class: "pace-list" }, list.slice(0, 3).map((p) => el("button", { type: "button", class: "pace", onclick: () => openEdit(p.task),
+          title: `${p.task.title}\n${Math.round(p.frac * 100)}% done, ${Math.round(p.expected * 100)}% of the time gone\n${p.late ? "Past its end date" : `Needs ${p.need.toFixed(1)}% a day to finish on ${shortDate(p.end)}`}` },
+        el("span", { class: "pace-name" }, p.task.title),
+        el("span", { class: "pace-bar", ...(hexOf(p.task.color) ? { style: `--tc: ${hexOf(p.task.color)}` } : {}) }, el("i", { style: `width: ${p.frac * 100}%` }), el("b", { style: `left: ${p.expected * 100}%` })),
+        el("span", { class: "pace-state" + (p.behind ? " bad" : "") }, p.late ? "! late" : p.behind ? `! need ${p.need >= 10 ? Math.round(p.need) : p.need.toFixed(1)}%/day` : "✓ on pace"))));
+      return el("div", { class: "sc wide" },
+        el("div", { class: "sc-label" }, el("span", {}, "Project pace"), el("span", {}, state.pace && list.length ? `${list.length - behind}/${list.length} on pace` : "")),
+        state.pace === undefined ? el("div", { class: "pace-list sc-foot" }, "Loading…") : list.length ? body : el("div", { class: "pace-list sc-foot" }, "No running projects with an end date."),
+        el("div", { class: "sc-foot" }, list.length > 3 ? `+ ${list.length - 3} more · line = where you'd be on schedule` : "White line = where you'd be on schedule"));
+    }
+    function renderStats(now) {
+      const box = $("stats"); box.innerHTML = "";
+      if (!now) { for (let i = 0; i < 6; i++) box.append(el("div", { class: "sc" + (i === 1 ? " wide" : "") }, el("div", { class: "sc-foot" }, "Loading…"))); return; }
+      const days = lastDays(14), week = (a) => sum(a.slice(7)), before = (a) => sum(a.slice(0, 7));
+      const done = days.map((d) => state.doneByDay[d] || 0);
+      box.append(card("Tasks done", "7 days", String(week(done)), "", deltaOf(week(done), before(done)), spark(done, days, (v) => `${v} done`),
+        `Today ${now.taskDone}/${now.taskTotal}${now.overdue ? ` · ${now.overdue} overdue` : ""}`, "tasks/", now.overdue ? " alert" : ""));
+      box.append(paceCard());
+      const habits = days.map(habitPct), avg = (a) => Math.round(sum(a) / a.length);
+      box.append(card("Habits", "7 days", String(avg(habits.slice(7))), "%", deltaOf(avg(habits.slice(7)), avg(habits.slice(0, 7)), true, " pts"), spark(habits, days, (v) => `${v}%`, 100),
+        `Today ${habits[13]}% · ${habits.slice(7).filter((v) => v === 100).length} perfect days`, "progress/"));
+      const runs = [["Vocab", state.vocabDays], ["Japanese", state.jpDays], ["Kana", state.kanaDays], ["Expenses", state.expDays], ...state.custom.map((h) => [h.name, h.dates])]
+        .filter(([, set]) => set).map(([name, set]) => ({ name, now: streakOf(set), best: bestRun(set), set })).sort((a, b) => b.now - a.now || b.best - a.best);
+      const top = runs[0], record = runs.reduce((m, r) => (!m || r.best > m.best ? r : m), null);
+      box.append(card("Top streak", top && top.now ? top.name : "", String(top ? top.now : 0), top && top.now === 1 ? "day" : "days", null,
+        top ? spark(days.map((d) => (top.set.has(d) ? 1 : 0)), days, (v) => (v ? "done" : "missed"), 1) : el("div", { class: "sc-spark" }),
+        record && record.best ? `Record ${record.best}d · ${record.name}` : "No streaks yet", "progress/"));
+      const work = days.map((d) => (state.workDays && state.workDays.has(d) ? 1 : 0)), w = state.core.workout || {};
+      box.append(card("Workout days", "7 days", String(week(work)), "/7", deltaOf(week(work), before(work)), spark(work, days, (v) => (v ? "trained" : "rest"), 1),
+        `${w.streak || 0}-week streak${w.done ? " · trained today" : ""}`, "workout/"));
+      const spend = days.map((d) => (state.spendByDay && state.spendByDay[d]) || 0);
+      box.append(card("Spending", "7 days", money(week(spend)), "won", deltaOf(week(spend), before(spend), false, "", money), spark(spend, days, (v) => `${Math.round(v).toLocaleString()} won`),
+        `Today ${money(spend[13])} · ${money(week(spend) / 7)} a day`, "expenses/"));
+    }
+    // running top-level projects (started, not finished, with an end date) and how much of their work is done
+    async function loadPace() {
+      try {
+        const { data, error } = await sb.from("tasks").select("*").is("parent_id", null).is("done_at", null).not("end_on", "is", null).lte("period_start", TODAY);
+        if (error) throw error;
+        const roots = (data || []).filter((t) => t.end_on > t.period_start), kids = new Map(); let ids = roots.map((r) => r.id);
+        for (let i = 0; i < 4 && ids.length; i++) {
+          const { data: ks } = await sb.from("tasks").select("id, parent_id, done_at, progress").in("parent_id", ids);
+          (ks || []).forEach((k) => (kids.get(k.parent_id) || kids.set(k.parent_id, []).get(k.parent_id)).push(k));
+          ids = (ks || []).map((k) => k.id);
+        }
+        const leaves = (id) => (kids.get(id) || []).flatMap((k) => (kids.has(k.id) ? leaves(k.id) : [k]));
+        state.pace = roots.map((r) => { const l = leaves(r.id); return { task: r, start: r.period_start, end: r.end_on, frac: l.length ? sum(l.map((k) => TasksCore.pctOf(k))) / l.length / 100 : TasksCore.pctOf(r) / 100 }; });
+      } catch (_) { state.pace = []; }
+    }
+    function renderInsights({ doneN, total, habitDone, habitTotal }) {
       const days = lastDays(7);
       const pcts = days.map(habitPct), tdone = days.map((d) => state.doneByDay[d] || 0);
       const avg = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length);
@@ -984,7 +1064,7 @@
       const { data, error } = await sb.from("tasks").update(patch).eq("id", t.id).select().single();
       if (error) return toast("Couldn't save — check your connection");
       const listed = [state.tasks || [], state.week].some((l) => l.includes(t));
-      Object.assign(t, data); if (listed) place(t); closeEdit(); render(); loadSpans(); loadProjects().then(render);
+      Object.assign(t, data); if (listed) place(t); closeEdit(); render(); loadSpans(); loadProjects().then(render); loadPace().then(render);
     });
 
     // ---------------- actions ----------------
@@ -1004,7 +1084,8 @@
       const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
       if (error) { Object.assign(t, prev); adj(-1); place(t); render(); toast("Couldn't save — check your connection"); return; }
       if (TasksCore.pctOf(t) !== wasPct) { await TasksCore.logProgress(sb, t.id, TODAY, wasPct, TasksCore.pctOf(t)); await loadLog(); await loadProjects(); render(); }
-      if (t.parent_id) TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
+      if (t.parent_id) await TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
+      loadPace().then(render);
       if (now && !was && t.recur) {
         const row = await TasksCore.spawnNext(sb, t, state.tasks);
         if (row && row.period_start <= TasksCore.addDays(WEEK, 6)) { state.tasks.push(row); render(); }
@@ -1013,15 +1094,15 @@
     async function deleteTask(t) {
       if (!confirm(`Delete "${t.title}"? This can't be undone.`)) return;
       const list = state.week.includes(t) ? state.week : state.tasks, idx = list.indexOf(t), wasDoneToday = t.done_at && localISO(new Date(t.done_at)) === TODAY;
-      list.splice(idx, 1);
+      if (idx >= 0) list.splice(idx, 1);      // a project opened from its heading or the calendar may not be on a list
       if (wasDoneToday) state.doneByDay[TODAY] = Math.max(0, (state.doneByDay[TODAY] || 0) - 1);
       render();
       const { error } = await sb.from("tasks").delete().eq("id", t.id);
       if (error) {
-        list.splice(idx, 0, t);
+        if (idx >= 0) list.splice(idx, 0, t);
         if (wasDoneToday) state.doneByDay[TODAY] = (state.doneByDay[TODAY] || 0) + 1;
         render(); toast("Couldn't delete it — check your connection");
-      }
+      } else loadPace().then(render);
     }
     async function toggleHabit(h) {
       const was = h.done;
@@ -1073,6 +1154,7 @@
           for (const c of [].concat(l.words || [], l.phrases || [])) if (c.box >= 1 && c.due && c.due <= TODAY) due++;
         }
         const done = reviewed > 0;
+        state.vocabDays = days;
         state.vocabAct = {};
         for (const l of Object.values(blob.langs || {}).filter((x) => x !== (blob.langs || {}).jp)) for (const [d, n] of Object.entries(l.activity || {})) state.vocabAct[d] = (state.vocabAct[d] || 0) + (Number(n) || 0);
         state.core.vocab = { done, streak: streakOf(days),
@@ -1092,6 +1174,7 @@
       const klog = (l.kana && l.kana.log) || {}, kdays = new Set(), kr = klog[TODAY];
       Object.entries(klog).forEach(([d, k]) => { if (k && k.n >= (k.goal || 10)) kdays.add(d); });
       state.kanaDays = kdays;
+      state.jpDays = days;
       state.core.kana = { done: kdays.has(TODAY), streak: streakOf(kdays),
         sub: kdays.has(TODAY) ? `${kr.ok}/${kr.n} correct today` : kr && kr.n ? `${kr.n}/${kr.goal || 10} answered` : "10 questions · hiragana & katakana" };
       state.core.japanese = { done, streak: streakOf(days),
@@ -1104,6 +1187,7 @@
         const thisWeek = rows.filter((r) => r.log_date >= weekAgo).length;
         const done = days.has(TODAY), todays = rows.find((r) => r.log_date === TODAY);
         state.sessions7 = thisWeek;
+        state.workDays = days;
         state.sessionsPrev = rows.filter((r) => r.log_date >= addDaysISO(TODAY, -13) && r.log_date < weekAgo).length;
         // a session can cover several groups ("Back + Biceps + Chest + Triceps"): continue the rotation after the latest group it included
         const inLabel = (g, label) => { const parts = (label || "").split("+").map((x) => x.trim()); return g.split("+").every((p) => parts.includes(p.trim())); };
@@ -1133,6 +1217,8 @@
         const prevCut = addDaysISO(TODAY, -13);
         rows.filter((r) => r.kind === "expense" && r.spent_on >= prevCut).forEach((r) => { (r.spent_on >= cut ? (sp.now += Number(r.amount)) : (sp.prev += Number(r.amount))); });
         state.spend = sp;
+        state.spendByDay = {};
+        rows.filter((r) => r.kind === "expense").forEach((r) => { state.spendByDay[r.spent_on] = (state.spendByDay[r.spent_on] || 0) + Number(r.amount); });
         // the habit: log at least one entry (expense or income) for the day
         const days = new Set(rows.map((r) => r.spent_on)), todays = rows.filter((r) => r.spent_on === TODAY);
         const spentToday = todays.filter((r) => r.kind === "expense").reduce((t, r) => t + Number(r.amount), 0);
@@ -1179,7 +1265,7 @@
     function loadTasks() { return SRC.tasks().then((rows) => { state.tasks = rows; }).catch(() => { state.tasks = []; }).then(loadProjects); }
 
     render();
-    [loadTasks, () => loadLog().then(loadProjects), loadRecent, loadVocab, loadWorkout, loadCustom, loadSpend, loadBacklog, loadSpans].forEach((f) => f().then(render));
+    [loadTasks, () => loadLog().then(loadProjects), loadRecent, loadVocab, loadWorkout, loadCustom, loadSpend, loadBacklog, loadSpans, loadPace].forEach((f) => f().then(render));
     window.addEventListener("resize", (() => { let w = innerWidth; return () => { if ((innerWidth < 640) !== (w < 640)) { w = innerWidth; render(); } }; })());
 
     // A tab left open past midnight should roll over to the new day.
