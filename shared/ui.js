@@ -29,16 +29,57 @@ const UI = (() => {
     b.addEventListener("click", (e) => { e.stopPropagation(); menu(b, items()); });
     return b;
   }
-  // a progress slider (0-100, steps of 5) with its percentage; onCommit runs when the thumb is let go
-  function slider(value, onCommit, label) {
-    const box = document.createElement("span"); box.className = "prog";
-    const r = document.createElement("input"); r.type = "range"; r.min = "0"; r.max = "100"; r.step = "5"; r.value = String(value);
-    r.setAttribute("aria-label", label || "Progress");
-    const out = document.createElement("b");
-    const paint = () => { out.textContent = r.value + "%"; r.style.setProperty("--v", r.value + "%"); };
-    r.addEventListener("input", paint); r.addEventListener("change", () => onCommit(Number(r.value)));
-    box.addEventListener("click", (e) => e.stopPropagation()); box.addEventListener("pointerdown", (e) => e.stopPropagation());
-    box.append(r, out); paint(); return box;
+  // A progress dial. Drag around the ring to set 0-100 (steps of 5); a plain tap calls onTap (done / not done).
+  // readonly dials (tasks that follow their sub-tasks) only show the value.
+  function dial({ value, size = 28, label = "Progress", color, readonly, started, onCommit, onTap }) {
+    const NS = "http://www.w3.org/2000/svg", w = Math.max(3, Math.round(size / 8)), r = (size - w) / 2, C = 2 * Math.PI * r, mid = size / 2;
+    const b = document.createElement("button"); b.type = "button"; b.className = "dial" + (readonly ? " ro" : "");
+    b.style.width = b.style.height = size + "px"; if (color) b.style.setProperty("--tc", color);
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.setAttribute("width", size); svg.setAttribute("height", size); svg.setAttribute("aria-hidden", "true");
+    const ring = (cls) => { const c = document.createElementNS(NS, "circle"); c.setAttribute("class", cls); c.setAttribute("cx", mid); c.setAttribute("cy", mid); c.setAttribute("r", r); c.setAttribute("fill", "none"); c.setAttribute("stroke-width", w); svg.append(c); return c; };
+    ring("dial-track"); const arc = ring("dial-arc"); arc.setAttribute("transform", `rotate(-90 ${mid} ${mid})`);
+    const txt = document.createElement("span"); txt.className = "dial-txt"; txt.style.fontSize = Math.max(8, Math.round(size * (size < 34 ? 0.34 : 0.28))) + "px";
+    b.append(svg, txt);
+    let v = Math.round(value), bubble = null;
+    const paint = () => {
+      arc.style.strokeDasharray = `${(C * v) / 100} ${C}`; arc.style.opacity = v > 0 ? "1" : "0";
+      b.classList.toggle("full", v >= 100); b.classList.toggle("started", !!started && v === 0);
+      txt.textContent = v >= 100 ? "✓" : v > 0 && size >= 26 ? String(v) : "";
+      const say = `${label}: ${v}%${readonly ? " (from its sub-tasks)" : " — drag around the ring to adjust, tap to mark done or not"}`;
+      b.setAttribute("aria-label", say); b.title = say;
+    };
+    paint();
+    if (readonly) { b.addEventListener("click", (e) => { e.stopPropagation(); if (onTap) onTap(); }); return b; }
+    b.addEventListener("click", (e) => { e.stopPropagation(); if (e.detail === 0 && onTap) onTap(); });     // keyboard "click"
+    b.addEventListener("keydown", (e) => {
+      const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 5 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -5 : 0;
+      if (!d) return; e.preventDefault(); v = Math.max(0, Math.min(100, v + d)); paint(); if (onCommit) onCommit(v);
+    });
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const holder = b.closest('[draggable="true"]'); if (holder) holder.draggable = false;     // turning the dial must not drag the card
+      const box = b.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2, x0 = e.clientX, y0 = e.clientY, start = v;
+      let turning = false;
+      const move = (ev) => {
+        if (!turning && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+        if (!turning) { turning = true; bubble = document.createElement("div"); bubble.className = "dial-bubble"; document.body.append(bubble); b.classList.add("turning"); }
+        ev.preventDefault();
+        let next = Math.round((((Math.atan2(ev.clientX - cx, cy - ev.clientY) * 180) / Math.PI + 360) % 360) / 18) * 5;     // clockwise from 12 o'clock
+        if (v >= 75 && next <= 25) next = 100; else if (v <= 25 && next >= 75) next = 0;                               // no wrapping past the top
+        v = next; paint();
+        bubble.textContent = v + "%"; bubble.style.left = cx + "px"; bubble.style.top = Math.max(4, box.top - 42) + "px";
+      };
+      const end = (ev) => {
+        document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", end); document.removeEventListener("pointercancel", end);
+        if (bubble) { bubble.remove(); bubble = null; }
+        b.classList.remove("turning"); if (holder) holder.draggable = true;
+        if (ev.type === "pointercancel") { v = start; paint(); return; }
+        if (turning) { if (v !== start && onCommit) onCommit(v); } else if (onTap) onTap();
+      };
+      document.addEventListener("pointermove", move, { passive: false }); document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+    });
+    return b;
   }
   // a small always-visible button for the actions used most
   function quick(text, title, fn) {
@@ -122,5 +163,5 @@ const UI = (() => {
     sync(false);
     return (hex) => { if (hex && /^#[0-9a-fA-F]{6}$/.test(hex)) { [H, S, L] = hexHsl(hex); L = Math.max(10, Math.min(90, L)); on = true; } else on = false; sync(false); };
   }
-  return { menu, kebab, slider, quick, keepScroll, reorder, closeMenu, colorPicker, hslHex, hexHsl };
+  return { menu, kebab, dial, quick, keepScroll, reorder, closeMenu, colorPicker, hslHex, hexHsl };
 })();

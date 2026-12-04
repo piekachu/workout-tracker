@@ -400,3 +400,10 @@ textarea { resize: vertical; }
 .task.logrow .pie { flex: 0 0 26px; height: 26px; border-radius: 50%; background: conic-gradient(var(--tc, var(--accent)) var(--v), var(--border) 0); }
 .task.logrow .bar { flex: 1 1 auto; max-width: 260px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .task.logrow .bar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
+
+/* progress dials */
+.f-prog { display: flex; align-items: center; gap: 14px; font-size: .85rem; color: var(--text-dim); }
+.lh-ring { margin: 12px 0 8px 24px; }
+.pnode { grid-template-columns: 28px 16px minmax(0, 1fr) 22px !important; }
+.pnode > .dial { margin-top: 6px; }
+.pnode.done .pt-title span { text-decoration: line-through; }

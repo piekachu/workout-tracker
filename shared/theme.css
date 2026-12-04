@@ -240,10 +240,18 @@ body { font-variant-numeric: tabular-nums; }
 .qbtn { flex: 0 0 auto; height: 24px; min-height: 0; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-2); color: var(--accent);
   font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
 .qbtn:hover, .qbtn:focus-visible { border-color: var(--accent); }
-/* progress slider */
-.prog { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; max-width: 260px; }
-.prog input[type=range] { -webkit-appearance: none !important; appearance: none !important; flex: 1 1 auto; width: 100% !important; min-width: 40px; height: 8px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
-  border: 0 !important; border-radius: 999px !important; background: linear-gradient(90deg, var(--accent) var(--v, 0%), var(--border) var(--v, 0%)) !important; cursor: pointer; touch-action: none; }
-.prog input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: pointer; }
-.prog input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: pointer; }
-.prog b { flex: 0 0 34px; text-align: right; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-dim); }
+/* progress dial */
+.dial { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: 0 !important; border: 0 !important; border-radius: 50% !important; background: none !important; min-height: 0 !important;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 0; }
+.dial svg { display: block; }
+.dial .dial-track { stroke: color-mix(in oklab, var(--tc, var(--accent)) 28%, var(--border)); }
+.dial .dial-arc { stroke: var(--tc, var(--accent)); stroke-linecap: round; transition: stroke-dasharray .08s; }
+.dial .dial-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-weight: 700; color: var(--text); line-height: 1; }
+.dial.full svg { background: var(--tc, var(--accent)); border-radius: 50%; }
+.dial.full .dial-txt { color: #fff; }
+.dial.started .dial-track { stroke: var(--gold); stroke-dasharray: 4 3; }
+.dial.ro { cursor: default; }
+.dial:not(.ro):hover { filter: brightness(1.15); }
+.dial.turning { cursor: grabbing; transform: scale(1.35); z-index: 3; }
+.dial:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dial-bubble { position: fixed; z-index: 3000; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: var(--text); color: var(--bg); font-family: var(--font-mono); font-size: 14px; font-weight: 700; pointer-events: none; box-shadow: var(--shadow-2); }

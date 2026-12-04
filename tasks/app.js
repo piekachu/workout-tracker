@@ -93,10 +93,16 @@ function statusOf(t) {
   if (ks.length) { const st = ks.map(statusOf); return st.every((s) => s === "done") ? "done" : st.some((s) => s !== "todo") ? "doing" : "todo"; }
   return t.done_at ? "done" : t.in_progress || t.progress > 0 ? "doing" : "todo";
 }
-const { usesSlider, pctOf } = TasksCore;
+const { pctOf } = TasksCore;
+// the progress dial for any task: leaves can be dragged / tapped, tasks with sub-tasks just add theirs up
+function dialFor(t, size) {
+  const parent = !!kids(t).length;
+  return UI.dial({ value: parent ? progressOf(t).frac * 100 : pctOf(t), size, label: t.title, color: hexOf(effColor(t)), readonly: parent, started: !parent && t.in_progress,
+    onCommit: (v) => setProgress(t, v), onTap: parent ? () => toast("Follows its sub-tasks") : () => toggle(t) });
+}
 const NEXT_STATUS = { todo: "doing", doing: "done", done: "todo" };
 const stCls = (t) => (statusOf(t) === "doing" ? " doing" : "");
-const stLabel = (t) => (usesSlider(t) && !kids(t).length ? (t.done_at ? "Done — tap to reopen" : "Tap to mark done") : { todo: "Not started — tap to start", doing: "In progress — tap to finish", done: "Done — tap to reset" }[statusOf(t)]);
+const stLabel = (t) => (t.done_at ? "Done — tap to reopen" : "Tap to mark done");
 // done / total leaves
 function progressOf(t) {
   const L = leaves(t);
@@ -143,20 +149,18 @@ function taskRow(t, opts = {}) {
   if (t.start_time) bits.push(hhmm(t.start_time) + (endOf(t) ? "–" + endOf(t) : ""));
   if (t.recur) bits.push("↻ " + t.recur);
   if (isMulti(t)) { bits.push(`${fmt(t.period_start, { month: "short", day: "numeric" })} → ${fmt(endDate(t), { month: "short", day: "numeric" })}`); const d = !t.done_at && dleft(t); if (d) bits.push(d.text); }
-  const bar = sliderFor(t), line = bits.join(" · ");
+  const line = bits.join(" · ");
   const row = el("div", { class: `task${t.done_at ? " done" : ""}${colorClass(t)}`, "data-id": String(t.id), ...colorStyle(t) },
     opts.drag ? el("button", { class: "drag-h" + (t.done_at ? " off" : ""), type: "button", tabindex: "-1", "aria-label": "Drag to reorder", title: "Drag to reorder" }, "⋮⋮") : null,
-    el("button", { class: "tick" + stCls(t), type: "button", "aria-label": hasKids ? "Follows its sub-tasks" : stLabel(t), title: hasKids ? "Follows its sub-tasks" : stLabel(t),
-      onclick: () => (hasKids ? toast("Follows its sub-tasks") : toggle(t)) }, "✓"),
+    dialFor(t, 34),
     el("div", { class: "mid" },
       el("button", { class: "main", type: "button", title: t.title, onclick: () => openSheet(t) }, el("div", { class: "title" }, t.title), el("div", { class: "desc" }, t.notes || "")),
-      el("div", { class: "line3" }, bar || el("div", { class: "meta", title: line }, line))));
+      el("div", { class: "line3" }, el("div", { class: "meta", title: line }, line))));
   if (opts.plan) row.append(UI.quick(opts.plan.label, opts.plan.label, opts.plan.fn));
   else if (view !== "week" || !t.period_start) row.append(...quickFor(t));
   row.append(UI.kebab(() => [
     ...moveItems(t),
     !hasKids && t.done_at === null ? { label: "Mark done", fn: () => setStatus(t, "done") } : null,
-    modeItem(t),
     { label: "Edit", fn: () => openSheet(t) },
     { label: "Delete", danger: true, fn: () => deleteTree(t) }], `Actions for "${t.title}"`));
   return row;
@@ -376,28 +380,16 @@ function whenLabel(t) {
   const d = (x) => fmt(x, { month: "short", day: "numeric" });
   return isMulti(t) ? `${d(t.period_start)} → ${d(endDate(t))}` : d(t.period_start);
 }
-// small circular progress for the tasks directly under a top-level task
-function miniRing(done, total, size = 24, frac) {
-  const r = (size - 5) / 2, c = 2 * Math.PI * r, f = frac ?? (total ? done / total : 0), full = total && done === total;
-  const span = document.createElement("span"); span.className = "mring"; span.title = `${done} of ${total} done`;
-  span.setAttribute("role", "img"); span.setAttribute("aria-label", `${done} of ${total} sub-tasks done`);
-  span.innerHTML = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="3.5"/>` +
-    `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${full ? "var(--up)" : "var(--accent)"}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
-  return span;
-}
 // every row has the same size: a two-line title slot and one line for buttons / progress / dates
 function nodeRow(t, depth) {
-  const hasKids = kids(t).length, p = hasKids ? progressOf(t) : null, dl = !t.done_at && dleft(t), st = statusOf(t), bar = sliderFor(t);
+  const hasKids = kids(t).length, p = hasKids ? progressOf(t) : null, dl = !t.done_at && dleft(t), st = statusOf(t);
   const sub = [hasKids ? `${p.done}/${p.total}` : "", weekTag(t) || whenLabel(t)].filter(Boolean).join(" · ");
   const row = el("div", { class: "pnode" + (t.done_at ? " done" : "") + colorClass(t), ...colorStyle(t), style: `${colorStyle(t).style || ""}; --depth: ${depth}` },
-    el("button", { class: "tick sm" + stCls(t), type: "button", "aria-label": hasKids ? "Follows its sub-tasks" : stLabel(t), title: hasKids ? "Follows its sub-tasks" : stLabel(t),
-      onclick: () => (hasKids ? toast("Follows its sub-tasks") : toggle(t)) }, "✓"),
+    dialFor(t, 28),
     hasKids ? el("button", { class: "pt-fold", type: "button", "aria-expanded": String(!collapsed.has(t.id)), "aria-label": collapsed.has(t.id) ? "Expand" : "Collapse", onclick: () => { collapsed.has(t.id) ? collapsed.delete(t.id) : collapsed.add(t.id); saveCollapsed(); render(); } }, collapsed.has(t.id) ? "▸" : "▾") : el("span", { class: "pt-fold" }),
     el("button", { class: "pt-title", type: "button", title: t.title, onclick: () => openSheet(t) }, el("span", {}, t.title)),
     UI.kebab(() => [
-      !hasKids && !usesSlider(t) && st !== "done" ? { label: st === "doing" ? "Mark not started" : "Mark in progress", fn: () => setStatus(t, st === "doing" ? "todo" : "doing") } : null,
       !hasKids && st !== "done" ? { label: "Mark done", fn: () => setStatus(t, "done") } : null,
-      modeItem(t),
       ...moveItems(t),
       depth < MAX_DEPTH ? { label: "Add sub-task", fn: () => { addingUnder = t.id; collapsed.delete(t.id); render(); } } : null,
       { label: "Move up", fn: () => moveSibling(t, -1) }, { label: "Move down", fn: () => moveSibling(t, 1) },
@@ -405,10 +397,9 @@ function nodeRow(t, depth) {
       canPaste(t) ? { label: "Paste inside", fn: () => pasteTask(t) } : null,
       { label: "Edit", fn: () => openSheet(t) },
       { label: "Delete", danger: true, fn: () => deleteTree(t) }], `Actions for "${t.title}"`),
-    el("div", { class: "pt-sub" }, ...quickFor(t), bar,
-      !bar && depth === 1 && hasKids ? miniRing(p.done, p.total, 22, p.frac) : null,
-      !bar && sub ? el("span", { class: "pt-meta", title: sub }, sub) : null,
-      !bar && dl ? el("span", { class: "dd " + dl.cls }, dl.text) : null));
+    el("div", { class: "pt-sub" }, ...quickFor(t),
+      sub ? el("span", { class: "pt-meta", title: sub }, sub) : null,
+      dl ? el("span", { class: "dd " + dl.cls }, dl.text) : null));
   return row;
 }
 function addBox(parent, depth) {
@@ -437,7 +428,7 @@ function nestedCard(r) {
         { label: "Edit", fn: () => openSheet(r) },
         { label: "Delete", danger: true, fn: () => deleteTree(r) }], `Actions for "${r.title}"`)),
     dl ? el("div", { class: "lh-chip" }, el("span", { class: "dd big " + dl.cls, title: "Ends " + endDate(r) }, dl.text)) : null,
-    el("div", { class: "pbar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, el("i", { style: `width:${pct}%` })),
+    el("div", { class: "lh-ring" }, dialFor(r, 64)),
     span ? el("div", { class: "pc-span" }, span) : null,
     el("div", { class: "pc-stats" }, stats));
   const card = el("section", { class: "pcard lane" + colorClass(r) + (r.done_at ? " done" : ""), ...colorStyle(r) }, head);
@@ -465,8 +456,8 @@ function renderNested(c) {
 }
 
 // ---------- mutations ----------
-// tap cycles: not started → in progress → done → not started (slider tasks: done ↔ not done)
-async function toggle(t) { await setStatus(t, usesSlider(t) ? (t.done_at ? "todo" : "done") : NEXT_STATUS[statusOf(t)]); }
+// a tap on the dial: done ↔ not done
+async function toggle(t) { await setStatus(t, t.done_at ? "todo" : "done"); }
 const setStatus = (t, st) => saveState(t, TasksCore.statusPatch(t, st));
 const setProgress = (t, v) => saveState(t, TasksCore.progressPatch(t, v));
 async function saveState(t, patch) {
@@ -527,8 +518,6 @@ const moveItems = (t) => [
   !kids(t).length && !t.done_at && t.period_start !== TODAY ? { label: "Send to today", fn: () => schedule(t, TODAY) } : null,
   t.parent_id && (t.period_start || t.week_of) && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
 ];
-const sliderFor = (t) => (usesSlider(t) && !kids(t).length ? UI.slider(pctOf(t), (v) => setProgress(t, v), `Progress of "${t.title}"`) : null);
-const modeItem = (t) => (kids(t).length ? null : { label: usesSlider(t) ? "Use status button" : "Use progress slider", fn: () => saveState(t, TasksCore.modePatch(t, !usesSlider(t))) });
 // a parent is done exactly when all its sub-tasks are
 async function syncUp(t) {
   if (!t.parent_id) return;
@@ -590,20 +579,22 @@ function setColor(c) {
   sheetColor = c;
   if (pickerSet) pickerSet(hexOf(c));
 }
-let sheetProgress = null;        // null = status button; 0-100 = slider
-function syncProgUi() {
-  const on = $("f-useprog").checked && !$("f-useprog-row").hidden, host = $("f-prog-host");
-  $("f-status-row").hidden = on; host.hidden = !on; host.innerHTML = "";
-  if (on) host.append(UI.slider(sheetProgress ?? 0, (v) => { sheetProgress = v; }, "Progress"));
+let sheetProgress = 0;
+function syncProgUi(t) {
+  const parent = !!kids(t).length, host = $("f-prog-host");
+  host.innerHTML = "";
+  const note = el("span", {}, parent ? "Progress comes from its sub-tasks" : "Drag around the ring to set progress, tap for done");
+  const draw = () => { host.innerHTML = ""; host.append(UI.dial({ value: parent ? progressOf(t).frac * 100 : sheetProgress, size: 72, label: "Progress", readonly: parent,
+    onCommit: (v) => { sheetProgress = v; draw(); }, onTap: () => { if (!parent) { sheetProgress = sheetProgress >= 100 ? 0 : 100; draw(); } } }), note); };
+  draw();
 }
-$("f-useprog").addEventListener("change", () => { sheetProgress = $("f-useprog").checked ? ($("f-status").value === "done" ? 100 : $("f-status").value === "doing" ? 50 : 0) : null; if (!$("f-useprog").checked && editing) $("f-status").value = statusOf(editing); syncProgUi(); });
 function openSheet(t) {
   editing = t;
   $("f-title").value = t.title; $("f-notes").value = t.notes || "";
   $("f-date").value = t.period_start || ""; $("f-end-date").value = t.end_on && t.period_start && t.end_on > t.period_start ? t.end_on : "";
   $("f-start").value = t.start_time ? t.start_time.slice(0, 5) : ""; $("f-end").value = t.end_time ? t.end_time.slice(0, 5) : "";
-  setColor(t.color || ""); $("f-recur").value = t.recur || ""; $("f-status").value = statusOf(t); $("f-status").disabled = !!kids(t).length;
-  sheetProgress = usesSlider(t) ? pctOf(t) : null; $("f-useprog").checked = sheetProgress !== null; $("f-useprog-row").hidden = !!kids(t).length; syncProgUi();
+  setColor(t.color || ""); $("f-recur").value = t.recur || "";
+  sheetProgress = pctOf(t); syncProgUi(t);
   $("f-unsched-row").hidden = !(t.parent_id || t.week_of); $("f-unsched").checked = !!(t.parent_id || t.week_of) && !t.period_start; $("f-date").disabled = $("f-unsched").checked;
   const hist = taskLog.filter((l) => l.task_id === t.id);
   $("f-hist").hidden = !hist.length; $("f-hist").textContent = hist.slice(-8).map((l) => `${fmt(l.done_on, { weekday: "short", month: "short", day: "numeric" })}: ${l.from_pct}% → ${l.to_pct}%`).join("\n");
@@ -628,7 +619,8 @@ function renderKidsList(t) {
   const wrap = $("f-kids-wrap"), box = $("f-kids");
   wrap.hidden = depthOf(t) >= MAX_DEPTH; box.innerHTML = "";
   kids(t).forEach((k) => box.append(el("div", { class: "kid" + (k.done_at ? " done" : "") },
-    el("button", { type: "button", class: "kid-tick" + stCls(k), "aria-label": stLabel(k), title: stLabel(k), onclick: async () => { await toggle(k); renderKidsList(t); } }, "✓"),
+    UI.dial({ value: kids(k).length ? progressOf(k).frac * 100 : pctOf(k), size: 28, label: k.title, readonly: !!kids(k).length,
+      onCommit: async (v) => { await setProgress(k, v); renderKidsList(t); }, onTap: async () => { if (!kids(k).length) { await toggle(k); renderKidsList(t); } } }),
     el("button", { type: "button", class: "kid-title", onclick: () => openSheet(k) }, k.title),
     el("span", { class: "kid-when" }, k.period_start ? fmt(k.period_start, { month: "short", day: "numeric" }) : "backlog"))));
 }
@@ -660,12 +652,7 @@ $("edit-form").addEventListener("submit", async (e) => {
   if (!patch.title) return;
   let becameDone = false;
   if (!kids(t).length) {
-    if ($("f-useprog").checked) Object.assign(patch, TasksCore.progressPatch(t, sheetProgress ?? 0));
-    else {
-      const want = $("f-status").value;
-      patch.progress = null; patch.in_progress = want === "doing";
-      if ((want === "done") !== !!t.done_at) patch.done_at = want === "done" ? new Date().toISOString() : null;
-    }
+    if (sheetProgress !== pctOf(t)) Object.assign(patch, TasksCore.progressPatch(t, sheetProgress));
     becameDone = !!patch.done_at && !t.done_at;
   }
   const { data, error } = await sb.from("tasks").update(patch).eq("id", t.id).select().single();
@@ -702,7 +689,7 @@ async function restoreTree(rows) {
 let clip = null;
 try { clip = JSON.parse(localStorage.getItem("tasks.clip") || "null"); } catch (_) {}
 const clipDepth = (n) => 1 + Math.max(0, ...(n.kids || []).map(clipDepth));
-const snap = (t) => ({ slider: usesSlider(t), title: t.title, notes: t.notes, color: t.color, recur: t.recur, start: t.period_start, end_on: t.end_on,
+const snap = (t) => ({ title: t.title, notes: t.notes, color: t.color, recur: t.recur, start: t.period_start, end_on: t.end_on,
   start_time: t.start_time, end_time: t.end_time, kids: kids(t).map(snap) });
 const daysBetween = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const canPaste = (parent) => !!clip && (parent ? depthOf(parent) : 0) + clipDepth(clip) <= MAX_DEPTH;
@@ -722,7 +709,7 @@ async function pasteTask(parent) {
   const put = async (n, parentId, top) => {
     const start = n.start ? shift(n.start) : (top && !parentId ? base : null);
     const row = { title: top && !parentId ? n.title + " (copy)" : n.title, notes: n.notes, color: n.color, recur: n.recur, horizon: "day",
-      period_start: start, end_on: n.start && n.end_on ? shift(n.end_on) : null, start_time: n.start_time, end_time: n.end_time, parent_id: parentId, ...(n.slider ? { progress: 0 } : {}) };
+      period_start: start, end_on: n.start && n.end_on ? shift(n.end_on) : null, start_time: n.start_time, end_time: n.end_time, parent_id: parentId };
     const { data, error } = await sb.from("tasks").insert(row).select().single();
     if (error) { failed = true; return; }
     tasks.push(data); made++;

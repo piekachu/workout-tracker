@@ -66,13 +66,13 @@ window.TasksCore = (function () {
   // Progress slider (t.progress is 0-100) vs the plain status button (t.progress is null).
   const usesSlider = (t) => t.progress !== null && t.progress !== undefined;
   const pctOf = (t) => (t.done_at ? 100 : t.progress || 0);
-  // the columns to write when a task's status ("todo" | "doing" | "done") is set
+  // the columns to write when a task is ticked done or reopened; reopening keeps a partial value
   function statusPatch(t, st) {
-    const patch = { done_at: st === "done" ? new Date().toISOString() : null, in_progress: st === "doing" };
-    if (usesSlider(t) && st !== "done") { patch.progress = t.progress >= 100 ? 0 : t.progress; patch.in_progress = patch.progress > 0; }
+    const patch = { done_at: st === "done" ? new Date().toISOString() : null, in_progress: false };
+    if (st !== "done") { patch.progress = !t.progress || t.progress >= 100 ? 0 : t.progress; patch.in_progress = patch.progress > 0; }
     return patch;
   }
-  // ...and when its slider is moved to v
+  // ...and when its progress ring is dragged to v
   const progressPatch = (t, v) => ({ progress: v, done_at: v >= 100 ? t.done_at || new Date().toISOString() : null, in_progress: v > 0 && v < 100 });
   // switching a task between the slider and the button keeps where it was
   const modePatch = (t, slider) => (slider ? { progress: t.done_at ? 100 : t.in_progress ? 50 : 0 } : { progress: null, in_progress: !t.done_at && (t.progress || 0) > 0 });

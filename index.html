@@ -162,11 +162,12 @@
     .ph-main { flex: 1 1 auto; min-width: 0; }
     .ph-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .ph-title { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; line-height: 1.25; cursor: pointer; overflow-wrap: anywhere; }
-    .ph-bar { height: 6px; margin: 10px 0 8px; border-radius: 999px; background: var(--bg-2); overflow: hidden; }
-    .ph-bar i { display: block; height: 100%; border-radius: 999px; background: var(--tc, var(--accent)); }
     .ph-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); }
     .rgroup.in-proj { margin-left: 12px; padding-left: 10px; border-left: 2px solid var(--tc, var(--border)); }
     /* fixed-size task cards */
+    .task-card > .dial { margin-top: 3px; }
+    .proj-head > .dial { margin: 0 8px 0 0; }
+    .wm-proj > .dial { align-self: flex-start; }
     .item.task-card { height: 96px; min-height: 96px; box-sizing: border-box; overflow: hidden; align-items: flex-start; gap: 10px; padding-top: 9px; padding-bottom: 9px; }
     .task-card > .body { padding-top: 0; height: 76px; }
     .task-card .open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -199,15 +200,13 @@
     .wm-h.wm-proj { flex-direction: row; justify-content: flex-start; }
     .wm-name { padding: 0; border: 0; background: none; color: var(--text); text-align: left; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     button.wm-name { cursor: pointer; }
-    .wm-pbar { height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
-    .wm-pbar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
     .wm-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
     .wm-c { display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; min-height: 64px; }
     .wm-c.pool { background: color-mix(in oklab, var(--bg-2) 55%, transparent); }
     .wm-c.today { background: color-mix(in oklab, var(--accent) 10%, transparent); }
     .wm-c.past { opacity: .75; }
     .wm-c.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
-    .wi { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; column-gap: 6px; row-gap: 4px; align-items: start; padding: 7px 4px 7px 7px; border-radius: 7px;
+    .wi { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; column-gap: 6px; row-gap: 4px; align-items: start; padding: 7px 4px 7px 7px; border-radius: 7px;
       background: color-mix(in oklab, var(--tc, var(--accent)) 20%, var(--surface)); border: 1px solid color-mix(in oklab, var(--tc, var(--accent)) 45%, transparent); }
     .wi[draggable="true"] { cursor: grab; }
     .wi.dragging { opacity: .4; }
@@ -219,8 +218,6 @@
     .wi-info { font-size: 11px; line-height: 1.3; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wi.done { opacity: .6; } .wi.done .wi-title { text-decoration: line-through; }
     .wi > .kebab { width: 16px; height: 20px; font-size: 16px; }
-    .wi-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding-right: 3px; }
-    .wi-prog b { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-dim); }
     .wi-bar { flex: 1; height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; }
     .wi-bar i { display: block; height: 100%; background: var(--tc, var(--accent)); }
     .wi-go { grid-column: 2 / -1; display: flex; }
@@ -450,9 +447,9 @@
           rows.forEach((r) => { if (r.parent_id) { const p = info.get(r.parent_id); r._parent = p ? p.title : ""; r._pcolor = p ? p.color : null; } });
         }
         if (rows.length) {
-          const { data: ks } = await sb.from("tasks").select("id, parent_id, done_at").in("parent_id", rows.map((r) => r.id));
+          const { data: ks } = await sb.from("tasks").select("id, parent_id, done_at, progress").in("parent_id", rows.map((r) => r.id));
           const cnt = new Map();
-          (ks || []).forEach((k) => { const c = cnt.get(k.parent_id) || { done: 0, total: 0 }; c.total++; if (k.done_at) c.done++; cnt.set(k.parent_id, c); });
+          (ks || []).forEach((k) => { const c = cnt.get(k.parent_id) || { done: 0, total: 0, units: 0 }; c.total++; if (k.done_at) c.done++; c.units += TasksCore.pctOf(k) / 100; cnt.set(k.parent_id, c); });
           rows.forEach((r) => { if (cnt.has(r.id)) r._kids = cnt.get(r.id); });
         }
         return rows;
@@ -541,32 +538,35 @@
     }
     const shortDate = (iso) => new Date(iso + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
     const endOf = (t) => (t.end_time ? t.end_time.slice(0, 5) : "");
+    // the progress dial: leaf tasks are dragged / tapped, tasks with sub-tasks show what those add up to
+    function dialFor(t, size) {
+      const p = state.projects.get(t.id), parent = !!t._kids;
+      const value = !parent ? TasksCore.pctOf(t) : p && p.total ? (p.units / p.total) * 100 : t._kids.total ? (t._kids.units / t._kids.total) * 100 : 0;
+      return UI.dial({ value, size, label: t.title, color: hexOf(colorOf(t)), readonly: parent, started: !parent && t.in_progress,
+        onCommit: (v) => saveTaskState(t, TasksCore.progressPatch(t, v)), onTap: parent ? () => toast("Follows its sub-tasks") : () => toggleTask(t) });
+    }
     function taskItem(t, tag, hideParent) {
       const chips = [], c = colorOf(t);
       const pooled = !t.period_start && !!t.week_of;
       if (tag === "overdue") chips.push(el("span", { class: "tchip alert" }, "overdue"));
       if (pooled && t.week_of < WEEK) chips.push(el("span", { class: "tchip soon" }, "from last week"));
-      if (stOf(t) === "doing" && !TasksCore.usesSlider(t)) chips.push(el("span", { class: "tchip prog" }, "in progress"));
       if (isMulti(t)) chips.push(el("span", { class: "tchip" }, `${shortDate(t.period_start)} → ${shortDate(endDate(t))}`));
       if (t.start_time) chips.push(el("span", { class: "tchip" }, "🕐 " + timeOf(t) + (endOf(t) ? "–" + endOf(t) : "")));
       if (t._kids) chips.push(el("span", { class: "tchip" }, `${t._kids.done}/${t._kids.total} sub-tasks`));
       if (t._parent && !hideParent) chips.push(el("span", { class: "tchip proj" }, "↳ " + t._parent));
       if (!t.done_at) { const d = dleft(t); if (d) chips.push(el("span", { class: "tchip" + d.cls }, d.text)); }
-      const slider = TasksCore.usesSlider(t) && !t._kids ? UI.slider(TasksCore.pctOf(t), (v) => saveTaskState(t, TasksCore.progressPatch(t, v)), `Progress of "${t.title}"`) : null;
       // same size whatever it holds: one line each for title, description, and progress / labels
       return el("div", { class: `item task-card${t.done_at ? " done" : ""}${c ? " tinted" : ""}`, "data-id": String(t.id), ...(c ? { style: `--tc: ${hexOf(c)}` } : {}) },
         el("button", { class: "drag-h" + (t.done_at ? " off" : ""), type: "button", tabindex: "-1", "aria-label": "Drag to reorder", title: "Drag to reorder" }, "⋮⋮"),
-        el("button", { class: "tick" + (stOf(t) === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
+        dialFor(t, 34),
         el("div", { class: "body" },
           el("button", { class: "open", type: "button", title: t.notes ? `${t.title}\n\n${t.notes}` : t.title, onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, t.notes || "")),
-          el("div", { class: "line3" }, slider || "", el("div", { class: "tchips" }, chips))),
+          el("div", { class: "line3" }, el("div", { class: "tchips" }, chips))),
         !t.done_at && (pooled || tag === "overdue") ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
         !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", (b) => askWeek(t, b)) : "",
         !t.done_at && pooled && t.parent_id ? UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t)) : "",
         UI.kebab(() => [
-          !t._kids && !TasksCore.usesSlider(t) && stOf(t) !== "done" ? { label: stOf(t) === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, stOf(t) === "doing" ? "todo" : "doing") } : null,
           !t._kids && stOf(t) !== "done" ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
-          !t._kids ? { label: TasksCore.usesSlider(t) ? "Use status button" : "Use progress slider", fn: () => saveTaskState(t, TasksCore.modePatch(t, !TasksCore.usesSlider(t))) } : null,
           { label: "Edit", fn: () => openEdit(t) },
           t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));
@@ -813,18 +813,16 @@
       const item = el("div", { class: "wi" + (t.done_at ? " done" : ""), title: [[t._root, midName(t), t.title].filter(Boolean).join(" › "), ...hist.map(histText)].join("\n") });
       const canSet = !t.done_at && !t._kids;
       item.append(
-        el("button", { class: "tick" + (st === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
+        dialFor(t, 28),
         el("button", { class: "wi-text", type: "button", onclick: () => openEdit(t) }, el("span", { class: "wi-title" }, t.title), info ? el("span", { class: "wi-info" }, info) : ""),
         UI.kebab(() => [
           pooled && !t.done_at ? { label: "Send to today", fn: () => toToday(t) } : null,
-          ...(canSet ? [25, 50, 75].filter((v) => v !== pct).map((v) => ({ label: `Progress: ${v}%`, fn: () => saveTaskState(t, TasksCore.progressPatch(t, v)) })) : []),
           canSet ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
           ...(t.done_at || multi ? [] : days.filter((d) => !(pooled && d === TODAY)).map((d) => ({ label: d === TODAY ? "Move to today" : `Move to ${new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "long" })}`, fn: () => moveToDay(t, d) }))),
           !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => (day === TODAY ? askWeek(t, item) : toWeek(t)) } : null,
           t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Edit", fn: () => openEdit(t) },
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));
-      if (pct > 0 && !t.done_at) item.append(el("span", { class: "wi-prog" }, el("span", { class: "wi-bar" }, el("i", { style: `width:${pct}%` })), el("b", {}, pct + "%")));
       if (pooled && !t.done_at) item.append(el("span", { class: "wi-go" }, UI.quick("→ Today", "Send to today", () => toToday(t))));
       if (!t.done_at && !multi) {
         item.draggable = true;
@@ -880,7 +878,7 @@
         const style = c ? { style: `--tc: ${c}` } : {};
         grid.append(el("div", { class: "wm-proj", ...style },
           p ? el("button", { type: "button", class: "wm-name", title: name, onclick: () => openEdit(p) }, name) : el("span", { class: "wm-name" }, name),
-          p && p.total ? el("span", { class: "wm-pbar" }, el("i", { style: `width:${Math.round((p.units / p.total) * 100)}%` })) : "",
+          p && p.total ? UI.dial({ value: (p.units / p.total) * 100, size: 46, label: name, color: c, readonly: true }) : "",
           el("span", { class: "wm-meta" }, [p && p.total ? `${p.done}/${p.total}` : "", d && !p.done_at ? d.text : ""].filter(Boolean).join(" · "))));
         const pc = el("div", { class: "wm-c pool" + (r.pool.length ? "" : " empty"), "data-day": "No day yet", ...style }, r.pool.map((t) => weekItem(t, null)));
         dropZone(pc, (t) => { if (t.period_start) toWeek(t); });
@@ -916,10 +914,10 @@
       return el("div", { class: "proj-head" + (c ? " tinted" : ""), ...(c ? { style: `--tc: ${c}` } : {}) },
         el("button", { class: "ph-fold", type: "button", "aria-expanded": String(!folded), "aria-label": folded ? "Expand" : "Collapse",
           onclick: () => { folded ? state.projFold.delete(key) : state.projFold.add(key); render(); } }, folded ? "▸" : "▾"),
+        UI.dial({ value: pct, size: 48, label: p.title, color: c, readonly: true }),
         el("div", { class: "ph-main" },
           el("div", { class: "ph-top" }, el("button", { class: "ph-title", type: "button", title: p.title, onclick: () => openEdit(p) }, p.title),
             d && !p.done_at ? el("span", { class: "tchip" + d.cls }, d.text) : ""),
-          el("div", { class: "ph-bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, el("i", { style: `width:${pct}%` })),
           el("div", { class: "ph-meta" }, [p.period_start ? (isMulti(p) ? `${shortDate(p.period_start)} → ${shortDate(endDate(p))} · ${days} days` : shortDate(p.period_start)) : "", `${p.done}/${p.total} done`].filter(Boolean).join("  ·  "))));
     }
     // a list of task cards that can be reordered by dragging; the new order is saved to sort_order
@@ -1008,11 +1006,10 @@
     });
 
     // ---------------- actions ----------------
-    // tap cycles: not started → in progress → done → not started
+    // a tap on the dial: done ↔ not done
     const stOf = (t) => (t.done_at ? "done" : t.in_progress || t.progress > 0 ? "doing" : "todo");
     const NEXT_ST = { todo: "doing", doing: "done", done: "todo" };
-    const stText = (t) => (TasksCore.usesSlider(t) && !t._kids ? (t.done_at ? "Done — tap to reopen" : "Tap to mark done") : { todo: "Not started — tap to start", doing: "In progress — tap to finish", done: "Done — tap to reset" }[stOf(t)]);
-    function toggleTask(t) { return setTaskStatus(t, TasksCore.usesSlider(t) ? (t.done_at ? "todo" : "done") : NEXT_ST[stOf(t)]); }
+    function toggleTask(t) { return setTaskStatus(t, t.done_at ? "todo" : "done"); }
     const setTaskStatus = (t, st) => saveTaskState(t, TasksCore.statusPatch(t, st));
     async function saveTaskState(t, patch) {
       if (patch.done_at && !t.period_start && t.week_of) patch = { ...patch, period_start: TODAY };      // finished from the week list: counts for today
