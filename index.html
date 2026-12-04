@@ -16,16 +16,10 @@
     header { padding: 20px var(--page-pad) 0; }
     main { padding: 6px var(--page-pad) calc(48px + env(safe-area-inset-bottom)); }
 
-    /* the week board leads; habits and insights flow in columns underneath */
+    /* the week board leads; habits and the calendar sit side by side underneath */
     .layout { display: flex; flex-direction: column; gap: 16px; }
-    .col-side { columns: 340px; column-gap: 20px; }
-    .col-side > * { break-inside: avoid; margin: 0 0 14px; }
-    .rings { display: flex; justify-content: space-around; gap: 12px; flex-wrap: wrap; }
-    .ring-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .82rem; color: var(--text-dim); }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-    .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 3px;
-      background: var(--bg-2); font-size: .85rem; color: var(--text-2); }
-    .chip b { font-family: var(--font-mono); font-weight: 500; font-size: 1.05rem; color: var(--text); }
+    .col-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+    @media (min-width: 860px) { .col-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .span-all { grid-column: 1 / -1; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -337,7 +331,7 @@
 
     <section class="wb" id="weekboard" aria-label="This week"><div class="quiet">Loading…</div></section>
 
-    <aside class="col-side" aria-label="Habits and insights">
+    <aside class="col-side" aria-label="Habits and calendar">
       <div class="panel side-habits">
         <div class="panel-h"><span>Habits</span><span class="meta" id="cap-hab"></span></div>
         <div class="panel-b">
@@ -359,26 +353,6 @@
           <div class="mc" id="mini-cal" style="margin-top:8px"></div>
           <div class="mc-empty" id="mc-empty" hidden>No tasks with an end date this month.</div>
         </div>
-      </div>
-      <div class="panel">
-        <div class="panel-h"><span>Today at a glance</span><span class="meta">share finished</span></div>
-        <div class="panel-b rings">
-          <div class="ring-cell"><div id="ring-habits" class="ring-host"></div>Habits</div>
-          <div class="ring-cell"><div id="ring-all" class="ring-host"></div>Everything</div>
-          <div class="ring-cell"><div id="ring-week" class="ring-host"></div>7-day avg</div>
-        </div>
-      </div>
-      <div class="panel">
-        <div class="panel-h"><span>Habits · 7 days</span><span class="meta" id="cap-habits"></span></div>
-        <div class="panel-b"><div class="chart" id="ch-habits"></div></div>
-      </div>
-      <div class="panel">
-        <div class="panel-h"><span>Tasks done · 7 days</span><span class="meta" id="cap-tasks"></span></div>
-        <div class="panel-b"><div class="chart" id="ch-tasks"></div></div>
-      </div>
-      <div class="panel">
-        <div class="panel-h"><span>Streaks</span></div>
-        <div class="panel-b"><div class="chips" id="chips"></div></div>
       </div>
     </aside>
 
@@ -425,7 +399,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="shared/auth.js"></script>
   <script src="shared/tasks-core.js"></script>
-  <script src="shared/charts.js"></script>
   <script>
     const sb = Auth.client;
     const VOCAB_SLOT_ID = "56ba90d2a3a5add3cb";
@@ -626,13 +599,9 @@
       const doneCore = CORE.filter((c) => state.core[c.key] && state.core[c.key].done);
       const pendingHabits = state.custom.filter((h) => !h.done), doneHabits = state.custom.filter((h) => h.done);
 
-      const total = overdue.length + today.length + ongoing.length + CORE.length + state.custom.length;
-      const doneN = doneTasks.length + doneCore.length + doneHabits.length;
-      const left = total - doneN;
       const ready = state.tasks !== null && coreReady;
       const taskTotal = overdue.length + today.length + ongoing.length, taskLeft = taskTotal - doneTasks.length;
       const habitTotal = CORE.length + state.custom.length, habitDone = doneCore.length + doneHabits.length;
-      if (ready) renderInsights({ doneN, total, habitDone, habitTotal });
       renderStats(ready ? { taskLeft, taskDone: doneTasks.length, taskTotal, overdue: overdue.length } : null);
 
       const allDone = ready && !pendingTasks.length && !pendingCore.length && !pendingHabits.length;
@@ -751,31 +720,6 @@
         state.pace = roots.map((r) => { const l = leaves(r.id); return { task: r, start: r.period_start, end: r.end_on, frac: l.length ? sum(l.map((k) => TasksCore.pctOf(k))) / l.length / 100 : TasksCore.pctOf(r) / 100 }; });
       } catch (_) { state.pace = []; }
     }
-    function renderInsights({ doneN, total, habitDone, habitTotal }) {
-      const days = lastDays(7);
-      const pcts = days.map(habitPct), tdone = days.map((d) => state.doneByDay[d] || 0);
-      const avg = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length);
-      Charts.ring($("ring-habits"), { value: habitDone, total: habitTotal, size: 96, big: `${habitDone}/${habitTotal}`, small: "habits" });
-      Charts.ring($("ring-all"), { value: doneN, total: total || 1, size: 96, big: total ? Math.round((doneN / total) * 100) + "%" : "—", small: "done", color: "var(--chart-2)" });
-      Charts.ring($("ring-week"), { value: avg, total: 100, size: 96, big: avg + "%", small: "avg habits" });
-
-      const long = (d) => new Date(d + "T00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-      const xTick = (i) => new Date(days[i] + "T00:00").toLocaleDateString(undefined, { weekday: "short" });
-      Charts.bar($("ch-habits"), { values: pcts, xTick, max: 100, highlight: 6, height: 150, fmtTick: (v) => v + "%", fmtLabel: (v) => v + "%",
-        emptyText: "Nothing logged in the last 7 days yet", tipTitle: (i) => long(days[i]), tipValue: (i) => `${pcts[i]}% of habits` });
-      $("cap-habits").textContent = `avg ${avg}%`;
-      const tTotal = tdone.reduce((a, b) => a + b, 0);
-      Charts.bar($("ch-tasks"), { values: tdone, xTick, highlight: 6, height: 130, emptyText: "No tasks completed in the last 7 days yet",
-        tipTitle: (i) => long(days[i]), tipValue: (i) => `${tdone[i]} completed` });
-      $("cap-tasks").textContent = `${tTotal} total`;
-
-      const chips = $("chips"); chips.innerHTML = "";
-      const chip = (n, label) => chips.append(el("span", { class: "chip" }, el("b", {}, String(n)), label));
-      chip(state.core.vocab ? state.core.vocab.streak : 0, "day vocab streak");
-      chip(state.sessions7, state.sessions7 === 1 ? "workout this week" : "workouts this week");
-      state.custom.filter((h) => h.streak >= 1).forEach((h) => chip(h.streak, `day ${h.name.toLowerCase()}`));
-    }
-
     // ---------------- small calendar: tasks with an end date ----------------
     let mcMonth = firstOf(TODAY), mcSpans = [];
     async function loadSpans() {
