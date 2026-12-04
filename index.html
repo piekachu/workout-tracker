@@ -166,6 +166,21 @@
     .ph-bar i { display: block; height: 100%; border-radius: 999px; background: var(--tc, var(--accent)); }
     .ph-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); }
     .rgroup.in-proj { margin-left: 12px; padding-left: 10px; border-left: 2px solid var(--tc, var(--border)); }
+    /* fixed-size task cards */
+    .item.task-card { height: 96px; min-height: 96px; box-sizing: border-box; overflow: hidden; align-items: flex-start; gap: 10px; padding-top: 9px; padding-bottom: 9px; }
+    .task-card > .body { padding-top: 0; height: 76px; }
+    .task-card .open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .task-card .open .name, .task-card .open .desc { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; -webkit-line-clamp: unset; }
+    .task-card .open .name { height: 24px; line-height: 24px; }
+    .task-card .open .desc { height: 20px; line-height: 20px; margin: 0; }
+    .task-card .line3 { display: flex; align-items: center; gap: 8px; height: 26px; margin-top: 4px; overflow: hidden; }
+    .task-card .line3 .prog { flex: 0 1 190px; min-width: 110px; }
+    .task-card .line3 .tchips { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; margin: 0; }
+    .task-card .line3 .tchip { flex: 0 0 auto; white-space: nowrap; }
+    .task-card > .qbtn { margin-top: 5px; }
+    .task-card.done .open .name { text-decoration: line-through; color: var(--text-dim); }
+    .ph-title { white-space: nowrap; overflow: hidden !important; text-overflow: ellipsis; }
+    @media (max-width: 520px) { .item.task-card { gap: 6px; } .task-card > .qbtn { padding: 0 6px; } }
     .esheet h2 { margin: 0; font-family: var(--font-display); font-size: 1.2rem; }
     .esheet label { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; color: var(--text-dim); font-weight: 600; }
     .esheet input, .esheet select, .esheet textarea { font: inherit; font-size: 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-height: 46px; width: 100%; }
@@ -470,23 +485,27 @@
     function taskItem(t, tag, hideParent) {
       const chips = [], c = colorOf(t);
       if (tag === "overdue") chips.push(el("span", { class: "tchip alert" }, "overdue"));
-      if (stOf(t) === "doing") chips.push(el("span", { class: "tchip prog" }, "in progress"));
+      if (stOf(t) === "doing" && !TasksCore.usesSlider(t)) chips.push(el("span", { class: "tchip prog" }, "in progress"));
       if (isMulti(t)) chips.push(el("span", { class: "tchip" }, `${shortDate(t.period_start)} → ${shortDate(endDate(t))}`));
       if (t.start_time) chips.push(el("span", { class: "tchip" }, "🕐 " + timeOf(t) + (endOf(t) ? "–" + endOf(t) : "")));
       if (t._kids) chips.push(el("span", { class: "tchip" }, `${t._kids.done}/${t._kids.total} sub-tasks`));
       if (t._parent && !hideParent) chips.push(el("span", { class: "tchip proj" }, "↳ " + t._parent));
       if (!t.done_at) { const d = dleft(t); if (d) chips.push(el("span", { class: "tchip" + d.cls }, d.text)); }
-      const desc = t.notes ? el("div", { class: "desc", title: "Click to expand" }, t.notes) : "";
-      if (desc) desc.addEventListener("click", () => desc.classList.toggle("open"));
+      const slider = TasksCore.usesSlider(t) && !t._kids ? UI.slider(TasksCore.pctOf(t), (v) => saveTaskState(t, TasksCore.progressPatch(t, v)), `Progress of "${t.title}"`) : null;
+      // same size whatever it holds: one line each for title, description, and progress / labels
       return el("div", { class: `item task-card${t.done_at ? " done" : ""}${c ? " tinted" : ""}`, "data-id": String(t.id), ...(c ? { style: `--tc: ${hexOf(c)}` } : {}) },
         el("button", { class: "drag-h" + (t.done_at ? " off" : ""), type: "button", tabindex: "-1", "aria-label": "Drag to reorder", title: "Drag to reorder" }, "⋮⋮"),
         el("button", { class: "tick" + (stOf(t) === "doing" ? " doing" : ""), type: "button", "aria-label": stText(t), title: stText(t), onclick: () => toggleTask(t) }, "✓"),
-        el("div", { class: "body" }, el("div", { class: "name" }, t.title), desc, chips.length ? el("div", { class: "tchips" }, chips) : ""),
+        el("div", { class: "body" },
+          el("button", { class: "open", type: "button", title: t.notes ? `${t.title}\n\n${t.notes}` : t.title, onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, t.notes || "")),
+          el("div", { class: "line3" }, slider || "", el("div", { class: "tchips" }, chips))),
+        !t.done_at && tag === "overdue" ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
+        !t.done_at && t.parent_id ? UI.quick("↩ Back", "Send back to Sub-tasks", () => sendBack(t)) : "",
         UI.kebab(() => [
-          !t._kids && stOf(t) !== "done" ? { label: stOf(t) === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, stOf(t) === "doing" ? "todo" : "doing") } : null,
+          !t._kids && !TasksCore.usesSlider(t) && stOf(t) !== "done" ? { label: stOf(t) === "doing" ? "Mark not started" : "Mark in progress", fn: () => setTaskStatus(t, stOf(t) === "doing" ? "todo" : "doing") } : null,
           !t._kids && stOf(t) !== "done" ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
+          !t._kids ? { label: TasksCore.usesSlider(t) ? "Use status button" : "Use progress slider", fn: () => saveTaskState(t, TasksCore.modePatch(t, !TasksCore.usesSlider(t))) } : null,
           { label: "Edit", fn: () => openEdit(t) },
-          t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));
     }
     const streakBadge = (n, unit) => el("span", { class: "streak" + (n > 0 ? " on" : ""), title: unit === "w" ? `${n}-week streak` : `${n}-day streak` }, `🔥 ${n}${unit}`);
@@ -723,13 +742,13 @@
     }
     // header card for a project whose sub-tasks are on today's list
     function projectHead(p, folded) {
-      const pct = p.total ? Math.round(p.done / p.total * 100) : 0, d = dleft(p), c = hexOf(p.color);
+      const pct = p.total ? Math.max(0, Math.min(100, Math.round(p.units / p.total * 100))) : 0, d = dleft(p), c = hexOf(p.color);
       const days = isMulti(p) ? Math.round((new Date(endDate(p) + "T00:00") - new Date(p.period_start + "T00:00")) / 86400000) + 1 : 0;
       return el("div", { class: "proj-head" + (c ? " tinted" : ""), ...(c ? { style: `--tc: ${c}` } : {}) },
         el("button", { class: "ph-fold", type: "button", "aria-expanded": String(!folded), "aria-label": folded ? "Expand" : "Collapse",
           onclick: () => { folded ? state.projFold.delete(p.id) : state.projFold.add(p.id); render(); } }, folded ? "▸" : "▾"),
         el("div", { class: "ph-main" },
-          el("div", { class: "ph-top" }, el("button", { class: "ph-title", type: "button", onclick: () => openEdit(p) }, p.title),
+          el("div", { class: "ph-top" }, el("button", { class: "ph-title", type: "button", title: p.title, onclick: () => openEdit(p) }, p.title),
             d && !p.done_at ? el("span", { class: "tchip" + d.cls }, d.text) : ""),
           el("div", { class: "ph-bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, el("i", { style: `width:${pct}%` })),
           el("div", { class: "ph-meta" }, [p.period_start ? (isMulti(p) ? `${shortDate(p.period_start)} → ${shortDate(endDate(p))} · ${days} days` : shortDate(p.period_start)) : "", `${p.done}/${p.total} done`].filter(Boolean).join("  ·  "))));
@@ -746,6 +765,12 @@
         render();
       } });
       return box;
+    }
+    async function toToday(t) {
+      const patch = { period_start: TODAY, end_on: null };
+      const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
+      if (error) { toast("Couldn't move it"); return; }
+      Object.assign(t, patch); render(); loadSpans();
     }
     async function sendBack(t) {
       const patch = { period_start: null, end_on: null, start_time: null, end_time: null };
@@ -806,21 +831,22 @@
 
     // ---------------- actions ----------------
     // tap cycles: not started → in progress → done → not started
-    const stOf = (t) => (t.done_at ? "done" : t.in_progress ? "doing" : "todo");
+    const stOf = (t) => (t.done_at ? "done" : t.in_progress || t.progress > 0 ? "doing" : "todo");
     const NEXT_ST = { todo: "doing", doing: "done", done: "todo" };
-    const stText = (t) => ({ todo: "Not started — tap to start", doing: "In progress — tap to finish", done: "Done — tap to reset" })[stOf(t)];
-    function toggleTask(t) { return setTaskStatus(t, NEXT_ST[stOf(t)]); }
-    async function setTaskStatus(t, st) {
-      const prev = { done_at: t.done_at, in_progress: t.in_progress }, was = !!t.done_at, now = st === "done";
+    const stText = (t) => (TasksCore.usesSlider(t) && !t._kids ? (t.done_at ? "Done — tap to reopen" : "Tap to mark done") : { todo: "Not started — tap to start", doing: "In progress — tap to finish", done: "Done — tap to reset" }[stOf(t)]);
+    function toggleTask(t) { return setTaskStatus(t, TasksCore.usesSlider(t) ? (t.done_at ? "todo" : "done") : NEXT_ST[stOf(t)]); }
+    const setTaskStatus = (t, st) => saveTaskState(t, TasksCore.statusPatch(t, st));
+    async function saveTaskState(t, patch) {
+      const prev = { done_at: t.done_at, in_progress: t.in_progress, progress: t.progress }, was = !!t.done_at, wasPct = TasksCore.pctOf(t);
       const bump = (n) => { state.doneByDay[TODAY] = Math.max(0, (state.doneByDay[TODAY] || 0) + n); };
-      const pj = t._rootId && state.projects.get(t._rootId), adj = (n) => { if (pj) pj.done = Math.max(0, Math.min(pj.total, pj.done + n)); };
-      t.done_at = now ? new Date().toISOString() : null; t.in_progress = st === "doing";
-      if (now !== was) { bump(now ? 1 : -1); adj(now ? 1 : -1); }
-      render();
-      const { error } = await sb.from("tasks").update({ done_at: t.done_at, in_progress: t.in_progress }).eq("id", t.id);
-      if (error) { Object.assign(t, prev); if (now !== was) { bump(now ? -1 : 1); adj(now ? -1 : 1); } render(); toast("Couldn't save — check your connection"); return; }
+      Object.assign(t, patch);
+      const now = !!t.done_at, units = (TasksCore.pctOf(t) - wasPct) / 100, pj = t._rootId && state.projects.get(t._rootId);
+      const adj = (sign) => { if (now !== was) bump(sign * (now ? 1 : -1)); if (pj) { if (now !== was) pj.done += sign * (now ? 1 : -1); pj.units += sign * units; } };
+      adj(1); render();
+      const { error } = await sb.from("tasks").update(patch).eq("id", t.id);
+      if (error) { Object.assign(t, prev); adj(-1); render(); toast("Couldn't save — check your connection"); return; }
       if (t.parent_id) TasksCore.syncParents(sb, t);     // a project step finishing can finish its parent
-      if (now && t.recur) {
+      if (now && !was && t.recur) {
         const row = await TasksCore.spawnNext(sb, t, state.tasks);
         if (row && row.period_start <= TODAY) { state.tasks.push(row); render(); }
       }
@@ -979,12 +1005,12 @@
         subs.forEach((t) => { const r = rootOf(t.parent_id); if (r) { t._rootId = r.id; roots.set(r.id, r); } });
         const kids = new Map(), all = []; let ids = [...roots.keys()];
         for (let i = 0; i < 4 && ids.length; i++) {
-          const { data } = await sb.from("tasks").select("id, parent_id, done_at").in("parent_id", ids);
+          const { data } = await sb.from("tasks").select("id, parent_id, done_at, progress").in("parent_id", ids);
           (data || []).forEach((k) => { all.push(k); (kids.get(k.parent_id) || kids.set(k.parent_id, []).get(k.parent_id)).push(k); });
           ids = (data || []).map((k) => k.id);
         }
         const leaves = (id) => (kids.get(id) || []).flatMap((k) => (kids.has(k.id) ? leaves(k.id) : [k]));
-        roots.forEach((r, id) => { const l = leaves(id); state.projects.set(id, { ...r, total: l.length, done: l.filter((k) => k.done_at).length }); });
+        roots.forEach((r, id) => { const l = leaves(id); state.projects.set(id, { ...r, total: l.length, done: l.filter((k) => k.done_at).length, units: l.reduce((n, k) => n + TasksCore.pctOf(k), 0) / 100 }); });
       } catch (_) { /* the header just won't show */ }
     }
     function loadTasks() { return SRC.tasks().then((rows) => { state.tasks = rows; }).catch(() => { state.tasks = []; }).then(loadProjects); }

@@ -35,6 +35,7 @@ window.TasksCore = (function () {
     if (existing.some((x) => x.title === t.title && x.horizon === t.horizon && x.period_start === next && x.recur === t.recur)) return null;
     const row = { title: t.title, notes: t.notes, horizon: t.horizon, period_start: next, start_time: t.start_time,
       end_time: t.end_time, priority: t.priority, recur: t.recur, end_on: t.end_on && t.period_start ? addDays(next, Math.round((parse(t.end_on) - parse(t.period_start)) / 86400000)) : null, color: t.color, parent_id: t.parent_id };
+    if (usesSlider(t)) row.progress = 0;
     const { data, error } = await sb.from("tasks").insert(row).select().single();
     return error ? null : data;
   }
@@ -62,5 +63,19 @@ window.TasksCore = (function () {
     return changed;
   }
 
-  return { syncParents, pad, localISO, parse, addDays, firstOf, addMonths, weekStart, periodStart, nextPeriod, spawnNext };
+  // Progress slider (t.progress is 0-100) vs the plain status button (t.progress is null).
+  const usesSlider = (t) => t.progress !== null && t.progress !== undefined;
+  const pctOf = (t) => (t.done_at ? 100 : t.progress || 0);
+  // the columns to write when a task's status ("todo" | "doing" | "done") is set
+  function statusPatch(t, st) {
+    const patch = { done_at: st === "done" ? new Date().toISOString() : null, in_progress: st === "doing" };
+    if (usesSlider(t) && st !== "done") { patch.progress = t.progress >= 100 ? 0 : t.progress; patch.in_progress = patch.progress > 0; }
+    return patch;
+  }
+  // ...and when its slider is moved to v
+  const progressPatch = (t, v) => ({ progress: v, done_at: v >= 100 ? t.done_at || new Date().toISOString() : null, in_progress: v > 0 && v < 100 });
+  // switching a task between the slider and the button keeps where it was
+  const modePatch = (t, slider) => (slider ? { progress: t.done_at ? 100 : t.in_progress ? 50 : 0 } : { progress: null, in_progress: !t.done_at && (t.progress || 0) > 0 });
+
+  return { usesSlider, pctOf, statusPatch, progressPatch, modePatch, syncParents, pad, localISO, parse, addDays, firstOf, addMonths, weekStart, periodStart, nextPeriod, spawnNext };
 })();

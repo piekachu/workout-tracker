@@ -354,3 +354,31 @@ textarea { resize: vertical; }
 .pnode .pt-meta { padding-left: 0 !important; order: 0 !important; }
 .mring { flex: 0 0 auto; display: inline-flex; line-height: 0; }
 .pnode > .pt-sub { align-items: center; }
+
+/* ---- fixed sizes: nothing moves when a title is long, a date appears or a box is ticked ---- */
+.sheet [hidden] { display: none !important; }
+#f-prog-host .prog { max-width: none; min-height: 36px; }
+.task { height: 86px; min-height: 86px; box-sizing: border-box; overflow: hidden; gap: 10px; }
+.task > .mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.task .mid .main { display: block; width: 100%; padding: 0; min-height: 0; }
+.task .mid .title, .task .mid .desc, .task .mid .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.task .mid .title { height: 22px; line-height: 22px; }
+.task .mid .desc { display: block; height: 18px; line-height: 18px; margin: 0; }
+.task .line3 { height: 24px; display: flex; align-items: center; min-width: 0; }
+.task .line3 .meta { margin: 0; min-width: 0; }
+
+.pnode { grid-template-columns: 26px 16px minmax(0, 1fr) 22px !important; grid-template-rows: 40px 28px; height: 78px; box-sizing: border-box; padding-top: 4px !important; padding-bottom: 6px !important; }
+.pnode.add { height: auto; }
+.pnode > .pt-fold { width: 16px; }
+.pnode > .pt-title { display: flex; align-items: center; height: 40px; min-height: 0; padding: 0; overflow: hidden; }
+.pnode > .pt-title span, .lane-head .pc-title span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; text-align: left; }
+.pnode > .pt-title span { -webkit-line-clamp: 2; }
+.pnode > .kebab { height: 40px; }
+.pnode > .pt-sub { grid-column: 3 / span 2; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; height: 28px; margin: 0; padding: 0; min-width: 0; overflow: hidden; }
+.pnode > .pt-sub .pt-meta { min-width: 0; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; }
+.pnode > .pt-sub .dd { white-space: nowrap; }
+.pnode.done .pt-title span { text-decoration: line-through; color: var(--text-dim); }
+.lane-col { flex-basis: 296px !important; width: 296px !important; }
+.lane-head .pc-title { height: 4.1em; overflow: hidden; display: block; }
+.lane-head .pc-title span { -webkit-line-clamp: 3; }
+@media (max-width: 760px) { .lane-col { flex-basis: min(296px, 86vw) !important; width: min(296px, 86vw) !important; } }

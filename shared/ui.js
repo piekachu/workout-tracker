@@ -24,9 +24,26 @@ const UI = (() => {
   }
   // a ⋯ button; `items` is a function returning the menu entries when it is opened
   function kebab(items, label) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "kebab"; b.textContent = "⋯";
+    const b = document.createElement("button"); b.type = "button"; b.className = "kebab"; b.textContent = "⋮";
     b.setAttribute("aria-label", label || "More actions"); b.setAttribute("aria-haspopup", "menu"); b.title = label || "More";
     b.addEventListener("click", (e) => { e.stopPropagation(); menu(b, items()); });
+    return b;
+  }
+  // a progress slider (0-100, steps of 5) with its percentage; onCommit runs when the thumb is let go
+  function slider(value, onCommit, label) {
+    const box = document.createElement("span"); box.className = "prog";
+    const r = document.createElement("input"); r.type = "range"; r.min = "0"; r.max = "100"; r.step = "5"; r.value = String(value);
+    r.setAttribute("aria-label", label || "Progress");
+    const out = document.createElement("b");
+    const paint = () => { out.textContent = r.value + "%"; r.style.setProperty("--v", r.value + "%"); };
+    r.addEventListener("input", paint); r.addEventListener("change", () => onCommit(Number(r.value)));
+    box.addEventListener("click", (e) => e.stopPropagation()); box.addEventListener("pointerdown", (e) => e.stopPropagation());
+    box.append(r, out); paint(); return box;
+  }
+  // a small always-visible button for the actions used most
+  function quick(text, title, fn) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "qbtn"; b.textContent = text; b.title = title; b.setAttribute("aria-label", title);
+    b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
     return b;
   }
   // drag rows (by their ".drag-h" grip) up and down inside `container`; onDrop gets the ids in the new order
@@ -96,5 +113,5 @@ const UI = (() => {
     sync(false);
     return (hex) => { if (hex && /^#[0-9a-fA-F]{6}$/.test(hex)) { [H, S, L] = hexHsl(hex); L = Math.max(10, Math.min(90, L)); on = true; } else on = false; sync(false); };
   }
-  return { menu, kebab, reorder, closeMenu, colorPicker, hslHex, hexHsl };
+  return { menu, kebab, slider, quick, reorder, closeMenu, colorPicker, hslHex, hexHsl };
 })();

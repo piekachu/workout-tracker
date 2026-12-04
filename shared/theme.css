@@ -233,3 +233,17 @@ body { font-variant-numeric: tabular-nums; }
 .cp-none.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .drag-h.off { visibility: hidden; pointer-events: none; }
+
+/* narrow vertical ⋮ */
+.kebab { width: 22px; font-size: 19px; letter-spacing: 0; }
+/* quick action buttons */
+.qbtn { flex: 0 0 auto; height: 24px; min-height: 0; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-2); color: var(--accent);
+  font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+.qbtn:hover, .qbtn:focus-visible { border-color: var(--accent); }
+/* progress slider */
+.prog { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; max-width: 260px; }
+.prog input[type=range] { -webkit-appearance: none !important; appearance: none !important; flex: 1 1 auto; width: 100% !important; min-width: 40px; height: 8px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: 999px !important; background: linear-gradient(90deg, var(--accent) var(--v, 0%), var(--border) var(--v, 0%)) !important; cursor: pointer; touch-action: none; }
+.prog input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: pointer; }
+.prog input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: pointer; }
+.prog b { flex: 0 0 34px; text-align: right; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-dim); }
