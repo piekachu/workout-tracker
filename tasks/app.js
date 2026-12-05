@@ -482,14 +482,8 @@ async function relocate(t, patch, msg) {
 }
 const OFF_DAY = { period_start: null, end_on: null, start_time: null, end_time: null };
 const sendBack = (t) => relocate(t, { ...OFF_DAY, week_of: null }, `"${t.title}" is back in Sub-tasks`);
-const toWeek = (t) => relocate(t, { ...OFF_DAY, week_of: weekStart(TODAY) }, `"${t.title}" is on this week's list`);
-function askWeek(t, anchor) {
-  const cur = pctOf(t);
-  if (t.done_at || taskLog.some((l) => l.task_id === t.id && l.done_on === TODAY)) return toWeek(t);
-  UI.menu(anchor, [{ label: cur ? `No more progress — keep ${cur}%` : "Nothing done — just move", fn: () => toWeek(t) },
-    ...[25, 50, 75].filter((v) => v > cur).map((v) => ({ label: `${v}% done — move`, fn: async () => { await setProgress(t, v); await toWeek(t); } })),
-    { label: "Finished — mark done", fn: () => setStatus(t, "done") }]);
-}
+// back to the week as it is: progress and clock times stay, only the day is cleared
+const toWeek = (t) => relocate(t, { period_start: null, end_on: null, week_of: weekStart(TODAY) }, `"${t.title}" is on this week's list`);
 const weekday = (iso) => fmt(iso, { weekday: "short" });
 // a day's entry for a task that has since moved elsewhere
 function logRow(l) {
@@ -507,7 +501,7 @@ const weekTag = (t) => (inPool(t) && !t.done_at ? (t.week_of < weekStart(TODAY) 
 function quickFor(t) {
   if (kids(t).length || t.done_at) return [];
   const today = () => UI.quick("→ Today", "Send to today", () => schedule(t, TODAY));
-  const week = (label) => UI.quick(label, "Send to this week", (b) => (t.period_start === TODAY ? askWeek(t, b) : toWeek(t)));
+  const week = (label) => UI.quick(label, "Send to this week", () => toWeek(t));
   if (inPool(t)) return t.parent_id ? [today(), UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t))] : [today()];
   if (!t.period_start) return [week("→ Week"), today()];
   if (isMulti(t)) return [];

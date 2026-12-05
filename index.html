@@ -558,7 +558,7 @@
           el("button", { class: "open", type: "button", title: t.notes ? `${t.title}\n\n${t.notes}` : t.title, onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, t.notes || "")),
           el("div", { class: "line3" }, el("div", { class: "tchips" }, chips))),
         !t.done_at && pooled ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
-        !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", (b) => askWeek(t, b)) : "",
+        !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", () => toWeek(t)) : "",
         !t.done_at && pooled && t.parent_id ? UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t)) : "",
         UI.kebab(() => [
           !t._kids && stOf(t) !== "done" ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
@@ -821,7 +821,7 @@
           canSet ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
           !t.done_at && !multi && !pooled && day !== TODAY ? { label: "Move to today", fn: () => moveToDay(t, TODAY) } : null,
           ...(t.done_at || multi ? [] : moveEntries(t, day)),
-          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => (day === TODAY ? askWeek(t, item) : toWeek(t)) } : null,
+          !t.done_at && !multi && !pooled ? { label: "Back to week (no day)", fn: () => toWeek(t) } : null,
           t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Edit", fn: () => openEdit(t) },
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));
@@ -952,14 +952,8 @@
     }
     const OFF_DAY = { period_start: null, end_on: null, start_time: null, end_time: null };
     const toToday = (t) => relocate(t, { period_start: TODAY, end_on: null });
-    const toWeek = (t) => relocate(t, { ...OFF_DAY, week_of: WEEK }, `"${t.title}" is on this week's list`);
-    function askWeek(t, anchor) {
-      const cur = TasksCore.pctOf(t);
-      if (t.done_at || t._kids || state.log.some((l) => l.task_id === t.id && l.done_on === TODAY)) return toWeek(t);
-      UI.menu(anchor, [{ label: cur ? `No more progress — keep ${cur}%` : "Nothing done — just move", fn: () => toWeek(t) },
-        ...[25, 50, 75].filter((v) => v > cur).map((v) => ({ label: `${v}% done — move`, fn: async () => { await saveTaskState(t, TasksCore.progressPatch(t, v)); await toWeek(t); } })),
-        { label: "Finished — mark done", fn: () => setTaskStatus(t, "done") }]);
-    }
+    // back to the week as it is: progress and clock times stay, only the day is cleared
+    const toWeek = (t) => relocate(t, { period_start: null, end_on: null, week_of: WEEK }, `"${t.title}" is on this week's list`);
     const sendBack = (t) => relocate(t, { ...OFF_DAY, week_of: null }, `"${t.title}" is back in Sub-tasks`);
     async function pullNextEach() {
       const firsts = [], seen = new Set();
