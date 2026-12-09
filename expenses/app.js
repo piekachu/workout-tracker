@@ -27,6 +27,11 @@ const state = {
   category: null,
   editing: null,                     // row being edited, or null
   batch: [],                         // entries queued with "+ Add another", saved together
+  prev: null,                        // last month's totals, for the comparisons
+  budgets: {},                       // category (or "*" for overall) -> monthly limit
+  allRows: null,                     // every entry, loaded when "Search all months" is on
+  shown: [],                         // the rows the list is showing after the filters
+  filter: { q: "", cat: "", kind: "", all: false },
   currency: safeGet("expenses.currency") || "KRW",
 };
 if (!CURRENCIES[state.currency]) state.currency = "KRW";
@@ -53,6 +58,7 @@ function setStatus(msg, isErr) { const s = $("status"); s.textContent = msg || "
 
 // ---------- data ----------
 async function loadMonth() {
+  state.prev = null;
   const start = localISO(state.month), end = localISO(addMonths(state.month, 1));
   const { data, error } = await sb.from("expenses").select("*")
     .gte("spent_on", start).lt("spent_on", end)
@@ -65,6 +71,34 @@ async function loadMonth() {
   }
   state.rows = data || [];
   render();
+  loadPrev();
+}
+
+// last month's figures, for "vs last month" on the statistics
+async function loadPrev() {
+  const start = localISO(addMonths(state.month, -1)), end = localISO(state.month);
+  const { data } = await sb.from("expenses").select("spent_on, amount, kind").gte("spent_on", start).lt("spent_on", end);
+  const spent = (data || []).filter((r) => r.kind === "expense");
+  const d = addMonths(state.month, -1);
+  state.prev = { total: spent.reduce((t, r) => t + Number(r.amount), 0), n: spent.length, dim: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() };
+  render();
+}
+async function loadAll() {
+  const { data, error } = await sb.from("expenses").select("*").order("spent_on", { ascending: false }).order("id", { ascending: false }).limit(5000);
+  state.allRows = error ? [] : data || [];
+  render();
+}
+async function loadBudgets() {
+  const { data, error } = await sb.from("expense_budgets").select("category, amount");
+  if (error || !data) return;                      // table missing: budgets just stay empty
+  state.budgets = Object.fromEntries(data.map((r) => [r.category, Number(r.amount)]));
+  render();
+}
+async function persistBudgets(map) {               // tiny table: rewrite it, like the category lists
+  const del = await sb.from("expense_budgets").delete().neq("category", "");
+  if (del.error) return del.error;
+  const rows = Object.entries(map).map(([category, amount]) => ({ category, amount }));
+  return rows.length ? (await sb.from("expense_budgets").insert(rows)).error : null;
 }
 
 // ---------- editable categories ----------
@@ -127,11 +161,88 @@ function render() {
   Charts.bar($("ex-daily"), { values: perDay, height: 170, xTick: (i) => ((i + 1) % 5 === 1 || i === dim - 1 ? String(i + 1) : ""),
     fmtLabel: (v) => Charts.compact(v), tipTitle: (i) => `${state.month.toLocaleDateString("en-US", { month: "short" })} ${i + 1}`, tipValue: (i) => fmt(perDay[i]) });
 
-  // list grouped by day
+  renderStats(spent, perDay, cats, dim, totalSpent);
+  renderBudgets(byCat, dim);
+  renderList(mLabel);
+}
+
+// ---------- statistics ----------
+const isCurrentMonth = () => state.month.getTime() === monthStart(new Date()).getTime();
+const dayLabel = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+// spending going up is bad news, so the colours are the other way round from a gain
+function vsLast(now, before, what) {
+  if (before == null || !Number.isFinite(before) || (!now && !before)) return { cls: "", text: "no data for last month" };
+  const d = now - before;
+  if (!Math.round(d)) return { cls: "", text: `same as ${what}` };
+  return { cls: d > 0 ? "bad" : "good", text: `${d > 0 ? "▲" : "▼"} ${fmt(Math.abs(d))} vs ${what}` };
+}
+function renderStats(spent, perDay, cats, dim, total) {
+  const cur = isCurrentMonth(), elapsed = cur ? new Date().getDate() : dim;
+  const prev = state.prev && state.prev.n ? state.prev : null, prevAvg = prev ? prev.total / prev.dim : null;
+  const avg = total / elapsed;
+  const best = perDay.reduce((m, v, i) => (v > m.v ? { v, i } : m), { v: 0, i: -1 });
+  const idle = perDay.slice(0, elapsed).filter((v) => !v).length;
+  const fixed = spent.filter((r) => ["Rent", "Bills"].includes(r.category)).reduce((t, r) => t + Number(r.amount), 0);
+  const card = (label, value, delta, foot, hero) => `<div class="stat${hero ? " hero" : ""}"><span class="stat-l">${esc(label)}</span><span class="stat-v" title="${esc(value)}">${esc(value)}</span>`
+    + (delta ? `<span class="stat-d ${delta.cls}">${esc(delta.text)}</span>` : "") + `<span class="stat-f">${esc(foot || "")}</span></div>`;
+  const dAvg = vsLast(avg, prevAvg, "last month");
+  const top = cats[0];
+  $("stat-grid").innerHTML = !spent.length ? "" : [
+    card("Daily average", fmt(avg), dAvg, fixed && fixed < total ? `${fmt((total - fixed) / elapsed)}/day without rent & bills` : `over ${elapsed} day${elapsed === 1 ? "" : "s"}`, true),
+    cur ? card("Month-end pace", fmt(avg * dim), vsLast(avg * dim, prev ? prev.total : null, "last month"), `at ${fmt(avg)} a day`)
+        : card("Month total", fmt(total), vsLast(total, prev ? prev.total : null, "the month before"), `${spent.length} purchase${spent.length === 1 ? "" : "s"}`),
+    card("Biggest day", best.i < 0 ? "–" : fmt(best.v), null, best.i < 0 ? "" : dayLabel(`${localISO(state.month).slice(0, 8)}${pad(best.i + 1)}`)),
+    card("No-spend days", String(idle), null, `of ${elapsed} days${cur ? " so far" : ""}`),
+    card("Per purchase", fmt(total / spent.length), vsLast(total / spent.length, prev ? prev.total / prev.n : null, "last month"), `${spent.length} purchase${spent.length === 1 ? "" : "s"}`),
+    card("Top category", top ? top[0] : "–", null, top ? `${fmt(top[1])} · ${Math.round((top[1] / total) * 100)}% of spending` : ""),
+  ].join("");
+}
+
+// ---------- budgets ----------
+function renderBudgets(byCat, dim) {
+  const b = state.budgets, keys = ["*", ...CATEGORIES.expense.filter((c) => b[c])], active = keys.filter((k) => b[k]);
+  const spentAll = [...byCat.values()].reduce((t, v) => t + v, 0), left = isCurrentMonth() ? dim - new Date().getDate() + 1 : 0;
+  $("budget-bars").innerHTML = !active.length ? `<p class="fineprint" style="margin-top:10px">No budgets yet. Press Edit to set a monthly limit for everything or for a category.</p>` : active.map((k) => {
+    const spent = k === "*" ? spentAll : byCat.get(k) || 0, limit = b[k], ratio = spent / limit, over = spent > limit;
+    const note = over ? `Over by ${fmt(spent - limit)}` : k === "*" && left > 0 ? `${fmt((limit - spent) / left)} a day left for ${left} day${left === 1 ? "" : "s"}` : `${fmt(limit - spent)} left`;
+    return `<div class="bg-row"><div class="bg-top"><span>${k === "*" ? "Everything" : esc(k)}</span><span>${fmt(spent)} / ${fmt(limit)}</span></div>`
+      + `<div class="bg-bar ${over ? "over" : ratio >= 0.8 ? "warn" : ""}" role="progressbar" aria-valuenow="${Math.round(ratio * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(100, ratio * 100)}%"></i></div>`
+      + `<div class="bg-note${over ? " over" : ""}">${over ? "⚠ " : ""}${note}</div></div>`;
+  }).join("");
+}
+function openBudgetForm(on) {
+  $("budget-form").hidden = !on; $("budget-bars").hidden = on; $("budget-edit").hidden = on;
+  if (!on) return;
+  $("budget-fields").innerHTML = ["*", ...CATEGORIES.expense].map((k) =>
+    `<label class="bg-field"><span>${k === "*" ? "Everything" : esc(k)}</span><input type="text" inputmode="decimal" data-cat="${esc(k)}" placeholder="No limit" value="${state.budgets[k] ? String(state.budgets[k]) : ""}" autocomplete="off" /></label>`).join("");
+}
+
+// ---------- the list, with search and filters ----------
+function visibleRows() {
+  const f = state.filter, q = f.q.trim().toLowerCase();
+  const base = f.all ? state.allRows || [] : state.rows;
+  return base.filter((r) => (!f.kind || r.kind === f.kind) && (!f.cat || (r.category || "Other") === f.cat)
+    && (!q || `${r.category || "Other"} ${r.note || ""}`.toLowerCase().includes(q)));
+}
+function renderList(mLabel) {
+  const f = state.filter, filtering = !!(f.q.trim() || f.cat || f.kind);
+  // category menu: everything in the lists plus whatever old entries still carry
+  const seen = new Set([...CATEGORIES.expense, ...CATEGORIES.income, ...(f.all ? state.allRows || [] : state.rows).map((r) => r.category || "Other")]);
+  const sel = $("f-cat"), want = f.cat;
+  sel.innerHTML = `<option value="">All categories</option>` + [...seen].sort().map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  sel.value = seen.has(want) ? want : "";
+  $("list-title").textContent = f.all ? "All months" : "This month";
+  state.shown = visibleRows();
+  const sumEl = $("f-sum"), rows = state.shown;
+  sumEl.hidden = !(filtering || f.all);
+  if (!sumEl.hidden) {
+    const out = rows.filter((r) => r.kind === "expense").reduce((t, r) => t + Number(r.amount), 0), inc = rows.filter((r) => r.kind === "income").reduce((t, r) => t + Number(r.amount), 0);
+    sumEl.textContent = f.all && state.allRows === null ? "Loading…" : `${rows.length} entr${rows.length === 1 ? "y" : "ies"} · ${fmt(out)} spent${inc ? ` · ${fmt(inc)} income` : ""}`;
+  }
   const list = $("list");
-  if (state.rows.length === 0) { list.innerHTML = `<p class="empty">Nothing logged in ${esc(mLabel)} yet.</p>`; return; }
-  const days = new Map();
-  state.rows.forEach((r) => { if (!days.has(r.spent_on)) days.set(r.spent_on, []); days.get(r.spent_on).push(r); });
+  if (rows.length === 0) { list.innerHTML = `<p class="empty">${filtering ? "Nothing matches." : f.all ? "Nothing logged yet." : `Nothing logged in ${esc(mLabel)} yet.`}</p>`; return; }
+  const CAP = 300, days = new Map();
+  rows.slice(0, CAP).forEach((r) => { if (!days.has(r.spent_on)) days.set(r.spent_on, []); days.get(r.spent_on).push(r); });
   list.innerHTML = [...days.entries()].map(([d, rows]) => {
     const dayTotal = rows.reduce((t, r) => t + (r.kind === "expense" ? Number(r.amount) : 0), 0);
     const dt = new Date(d + "T00:00:00");
@@ -142,7 +253,7 @@ function render() {
         <span class="amt ${r.kind}">${r.kind === "income" ? "+" : ""}${fmt(Number(r.amount))}</span>
         ${r.note ? `<span class="note">${esc(r.note)}</span>` : ""}
       </button>`).join("") + `</div>`;
-  }).join("");
+  }).join("") + (rows.length > CAP ? `<p class="empty">Showing the newest ${CAP} of ${rows.length}. Narrow the search to see the rest.</p>` : "");
 }
 
 function renderChips() {
@@ -240,6 +351,7 @@ async function save() {
   state.batch = [];
   resetForm();
   toast(wasEdit ? "Updated" : payloads.length > 1 ? `Saved ${payloads.length} entries` : "Saved");
+  state.allRows = null; if (state.filter.all) loadAll();
   await loadMonth();
 }
 
@@ -248,7 +360,9 @@ async function remove() {
   if (!confirm("Delete this entry?")) return;
   const { error } = await sb.from("expenses").delete().eq("id", state.editing.id);
   if (error) { setStatus(`Couldn't delete: ${error.message}`, true); return; }
-  resetForm(); toast("Deleted"); await loadMonth();
+  resetForm(); toast("Deleted");
+  state.allRows = null; if (state.filter.all) loadAll();
+  await loadMonth();
 }
 
 // ---------- CSV export ----------
@@ -328,14 +442,30 @@ $("cancel-edit").onclick = () => { resetForm(); };
 $("delete").onclick = remove;
 $("list").onclick = (e) => {
   const b = e.target.closest("button.tx"); if (!b) return;
-  const row = state.rows.find((r) => String(r.id) === b.dataset.id); if (row) startEdit(row);
+  const row = state.shown.find((r) => String(r.id) === b.dataset.id); if (row) startEdit(row);
 };
 $("currency").value = state.currency;
 $("currency").onchange = (e) => { state.currency = e.target.value; safeSet("expenses.currency", state.currency); renderQuick(); render(); };
 $("export-month").onclick = () => downloadCsv(state.rows.slice().reverse(), `expenses-${localISO(state.month).slice(0, 7)}.csv`);
 $("export-all").onclick = exportAll;
 
+$("budget-edit").onclick = () => openBudgetForm(true);
+$("budget-cancel").onclick = () => openBudgetForm(false);
+$("budget-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const map = {};
+  document.querySelectorAll("#budget-fields input").forEach((i) => { const n = parseAmount(i.value); if (n > 0) map[i.dataset.cat] = n; });
+  const err = await persistBudgets(map);
+  if (err) { toast("Couldn't save budgets"); loadBudgets(); return; }
+  state.budgets = map; openBudgetForm(false); render(); toast("Budgets saved");
+};
+$("f-q").oninput = (e) => { state.filter.q = e.target.value; renderList($("month-label").textContent); };
+$("f-cat").onchange = (e) => { state.filter.cat = e.target.value; renderList($("month-label").textContent); };
+$("f-kind").onchange = (e) => { state.filter.kind = e.target.value; renderList($("month-label").textContent); };
+$("f-all").onchange = (e) => { state.filter.all = e.target.checked; if (e.target.checked && state.allRows === null) loadAll(); else render(); };
+
 renderQuick();
 resetForm();
 loadMonth();
 loadCategories();
+loadBudgets();

@@ -48,6 +48,38 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .bd-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--border-2); overflow: hidden; }
 .bd-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 
+/* ---- statistics ---- */
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+@media (min-width: 560px) { .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 13px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.stat.hero { border-color: var(--accent); }
+.stat-l { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-v { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-d { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-dim); white-space: nowrap; }
+.stat-d.good { color: var(--up); } .stat-d.bad { color: var(--down); }
+.stat-f { font-size: .76rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- budgets ---- */
+#budget-card { margin-top: 18px; }
+#budget-card .lbl-row h2 { margin: 0; }
+.bg-row { margin-top: 12px; }
+.bg-top { display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.bg-top span:last-child { color: var(--text-dim); }
+.bg-bar { height: 8px; margin-top: 5px; border-radius: 99px; background: var(--border-2); overflow: hidden; }
+.bg-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.bg-bar.warn i { background: var(--gold); } .bg-bar.over i { background: var(--danger); }
+.bg-note { margin-top: 3px; font-size: .78rem; color: var(--text-dim); }
+.bg-note.over { color: var(--danger); }
+#budget-form[hidden] { display: none; }
+.bg-field { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 10px; margin-top: 8px; font-size: .9rem; }
+
+/* ---- search and filters ---- */
+.filters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.f-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.f-all { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--text-dim); }
+.f-all input { width: 18px; min-height: 0; height: 18px; padding: 0; }
+.f-sum { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); }
+
 /* ---- entry card ---- */
 .card {
   margin-top: 24px; padding: 16px; background: var(--surface);

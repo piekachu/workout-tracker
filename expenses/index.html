@@ -31,6 +31,16 @@
         <span>Income <strong id="total-income"></strong></span>
         <span>Net <strong id="total-net"></strong></span>
       </div>
+      <div class="stat-grid" id="stat-grid" aria-label="Statistics"></div>
+      <div class="card" id="budget-card">
+        <div class="lbl-row"><h2>Budgets</h2><button type="button" class="link-btn" id="budget-edit">Edit</button></div>
+        <div id="budget-bars"></div>
+        <form id="budget-form" hidden>
+          <div id="budget-fields"></div>
+          <div class="actions"><button type="submit" class="btn primary">Save budgets</button><button type="button" class="btn" id="budget-cancel">Cancel</button></div>
+          <p class="fineprint">The same limits apply to every month. Leave a box empty for no limit.</p>
+        </form>
+      </div>
       <div id="breakdown" class="breakdown" hidden></div>
       <div id="ex-donut" class="donut-wrap"></div>
       <div class="card" id="daily-card">
@@ -115,7 +125,16 @@
 
     <!-- list -->
     <section id="list-section">
-      <h2>This month</h2>
+      <h2 id="list-title">This month</h2>
+      <div class="filters">
+        <input id="f-q" type="search" placeholder="Search notes or categories" autocomplete="off" aria-label="Search entries" />
+        <div class="f-row">
+          <select id="f-cat" aria-label="Category"><option value="">All categories</option></select>
+          <select id="f-kind" aria-label="Type"><option value="">Expenses and income</option><option value="expense">Expenses only</option><option value="income">Income only</option></select>
+        </div>
+        <label class="f-all"><input type="checkbox" id="f-all" /> Search all months</label>
+        <div class="f-sum" id="f-sum" hidden></div>
+      </div>
       <div id="list"></div>
     </section>
    </div>
