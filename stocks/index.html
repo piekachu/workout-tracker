@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Stocks</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="../shared/charts.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav class="site-nav" id="site-nav" data-root="../" aria-label="Main"></nav>
+<script src="../shared/nav.js"></script>
+  <header>
+    <div class="head-row">
+      <h1 class="page-title">Stocks</h1>
+      <div class="head-tools">
+        <span class="upd" id="upd" role="status"></span>
+        <button type="button" class="btn small" id="refresh" title="Fetch the latest prices">↻ Refresh</button>
+        <button type="button" class="btn small" id="colors" title="Switch between green = up and red = up">Red = up</button>
+        <button type="button" class="btn small primary" id="add-trade">+ Trade</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stat-row" id="stats" aria-label="Portfolio summary"></section>
+
+    <div class="tabs" id="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="holdings" class="on">Holdings</button>
+      <button type="button" role="tab" data-tab="watch">Watchlist</button>
+      <button type="button" role="tab" data-tab="trades">Trades</button>
+      <button type="button" role="tab" data-tab="charts">Charts</button>
+    </div>
+
+    <section id="p-holdings" class="pane"></section>
+    <section id="p-watch" class="pane" hidden></section>
+    <section id="p-trades" class="pane" hidden></section>
+    <section id="p-charts" class="pane" hidden></section>
+    <p class="fineprint">Prices come from Yahoo Finance, so they can be delayed by up to 20 minutes and are not financial advice. Trades are only what you enter here; nothing is bought or sold for you. Totals in won use today's exchange rate.</p>
+  </main>
+
+  <!-- add / edit a trade -->
+  <div class="sheet-backdrop" id="tsheet" hidden>
+    <form class="sheet" id="tform" autocomplete="off">
+      <h2 id="t-title">Add a trade</h2>
+      <div class="seg" id="t-side" role="group" aria-label="Buy or sell"><button type="button" data-side="buy" class="on">Buy</button><button type="button" data-side="sell">Sell</button></div>
+      <div>
+        <span class="lbl">Stock</span>
+        <div id="t-picker"></div>
+      </div>
+      <div class="cur-price" id="t-cur" hidden></div>
+      <div class="row2">
+        <label><span>Shares</span><input id="t-qty" type="text" inputmode="decimal" placeholder="0" /></label>
+        <label><span>Price per share</span><input id="t-price" type="text" inputmode="decimal" placeholder="0" /></label>
+      </div>
+      <div class="row2">
+        <label><span>Fee <span class="opt">· optional</span></span><input id="t-fee" type="text" inputmode="decimal" placeholder="0" /></label>
+        <label><span>Date</span><input id="t-date" type="date" /></label>
+      </div>
+      <label><span>Note <span class="opt">· optional</span></span><input id="t-note" type="text" maxlength="200" /></label>
+      <div class="t-total" id="t-total"></div>
+      <div class="actions">
+        <button type="button" class="btn danger" id="t-delete" hidden>Delete</button>
+        <span class="sp"></span>
+        <button type="button" class="btn" id="t-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="t-save">Save</button>
+      </div>
+      <div class="status" id="t-status" role="status"></div>
+    </form>
+  </div>
+
+  <!-- watchlist item -->
+  <div class="sheet-backdrop" id="wsheet" hidden>
+    <form class="sheet" id="wform" autocomplete="off">
+      <h2 id="w-title">Watch a stock</h2>
+      <div><span class="lbl">Stock</span><div id="w-picker"></div></div>
+      <div class="seg" id="w-dir" role="group" aria-label="Target type"><button type="button" data-dir="below" class="on">Buy at or below</button><button type="button" data-dir="above">Sell at or above</button></div>
+      <label><span>Target price <span class="opt">· optional</span></span><input id="w-target" type="text" inputmode="decimal" placeholder="No target" /></label>
+      <label><span>Note <span class="opt">· optional</span></span><input id="w-note" type="text" maxlength="200" /></label>
+      <div class="actions">
+        <button type="button" class="btn danger" id="w-delete" hidden>Remove</button>
+        <span class="sp"></span>
+        <button type="button" class="btn" id="w-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+      <div class="status" id="w-status" role="status"></div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="../shared/auth.js"></script>
+  <script src="../shared/charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

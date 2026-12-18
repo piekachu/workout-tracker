@@ -130,12 +130,17 @@ window.Charts = (function () {
     if (!pts.length) return empty(host, o.emptyText);
     responsive(host, () => {
       const vals = pts.map(([, v]) => v);
-      let lo = o.min != null ? o.min : o.zero ? 0 : Math.min(...vals), hi = o.max != null ? o.max : Math.max(...vals);
+      const all = o.base ? vals.concat(o.base.filter((v) => v != null)) : vals;
+      let lo = o.min != null ? o.min : o.zero ? 0 : Math.min(...all), hi = o.max != null ? o.max : Math.max(...all);
       if (!o.zero && o.min == null) { const pad = (hi - lo || 1) * 0.25; lo -= pad; hi += pad; }
       const scale = niceScale(lo, hi);
       const f = frame(host, o.height || 170, scale, o.xTick || (() => ""), o.values.length, o.fmtTick);
       const X = (i) => f.cx(i), Y = (v) => f.y(v);
       const path = pts.map(([i, v], k) => `${k ? "L" : "M"}${X(i)},${Y(v)}`).join("");
+      if (o.base) {            // optional second, dashed series (e.g. money put in)
+        const bp = o.base.map((v, i) => [i, v]).filter(([, v]) => v != null);
+        if (bp.length > 1) f.root.append(svg("path", { d: bp.map(([i, v], k) => `${k ? "L" : "M"}${X(i)},${Y(v)}`).join(""), "stroke-width": 2, "stroke-dasharray": "5 4" }, { fill: "none", stroke: "var(--text-dim)" }));
+      }
       if (pts.length > 1) {
         f.root.append(svg("path", { d: `${path}L${X(pts[pts.length - 1][0])},${f.y(scale.lo)}L${X(pts[0][0])},${f.y(scale.lo)}Z` },
           { fill: "var(--chart-1)", opacity: 0.1 }));
