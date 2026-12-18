@@ -232,6 +232,33 @@
     .wi-info { font-size: 11px; line-height: 1.3; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wi.done { opacity: .6; } .wi.done .wi-title { text-decoration: line-through; }
     .wi > .kebab { width: 16px; height: 20px; font-size: 16px; }
+
+    /* ---- lighter cards: no borders, a colour line on the left, quiet details, actions on hover ---- */
+    .wm-c .item.task-card, .wm-c.today .item.task-card:not(.tinted) {
+      height: 62px; min-height: 62px; padding: 8px 6px 8px 10px; gap: 8px; margin-bottom: 4px; border: 0; border-left: 3px solid var(--tc, var(--border)); border-radius: 6px;
+      background: color-mix(in oklab, var(--tc, var(--text-dim)) 9%, var(--surface)); }
+    .wm-c .item.task-card:hover { background: color-mix(in oklab, var(--tc, var(--text-dim)) 15%, var(--surface)); }
+    .wm-c .task-card > .body { height: 46px; }
+    .wm-c .task-card .open .name { height: 22px; line-height: 22px; font-size: .95rem; font-weight: 600; }
+    .wm-c .task-card .open .desc { height: 18px; line-height: 18px; font-size: .78rem; color: var(--text-faint); }
+    .wm-c .task-card .tchip { font-size: 10.5px; padding: 0 7px; margin-right: 6px; vertical-align: 1px; }
+    .wm-c .task-card > .dial { margin-top: 1px; }
+    .wm-c .task-card { position: relative; }
+    .wm-c .task-card > .qbtn { position: absolute; right: 34px; bottom: 6px; background: var(--surface); box-shadow: 0 0 0 4px var(--surface); }
+    .wm-c .task-card > .drag-h, .wm-c .task-card > .qbtn { opacity: 0; transition: opacity .12s; }
+    .wm-c .task-card:hover > .drag-h, .wm-c .task-card:hover > .qbtn, .wm-c .task-card:focus-within > .qbtn, .wm-c .task-card:focus-within > .drag-h { opacity: 1; }
+    @media (hover: none) { .wm-c .task-card > .drag-h { display: none; } .wm-c .task-card > .qbtn { opacity: 1; } }
+    .wm-c .task-card > .drag-h { margin-left: -6px; width: 14px; flex: 0 0 14px; }
+    /* day cells and the pool */
+    .wi { border: 0; border-left: 3px solid var(--tc, var(--border)); border-radius: 5px; background: color-mix(in oklab, var(--tc, var(--text-dim)) 9%, var(--surface)); }
+    .wi:hover { background: color-mix(in oklab, var(--tc, var(--text-dim)) 15%, var(--surface)); }
+    .wi-info { color: var(--text-faint); }
+    .wi { position: relative; } .wi-go { position: absolute; right: 6px; bottom: 5px; opacity: 0; transition: opacity .12s; } .wi:hover .wi-go, .wi:focus-within .wi-go { opacity: 1; }
+    @media (hover: none) { .wi-go { opacity: 1; } }
+    /* more air between projects */
+    .wm-c { gap: 4px; padding: 12px 6px; }
+    .wm-proj { padding: 18px 14px; gap: 8px; }
+    .wm-row:not(:first-child) > * { border-top: 1px solid var(--border); }
     @media (min-width: 761px) {
       .wm-c:not(.today):not(.pool) { padding: 6px 4px; }
       .wm-c:not(.today):not(.pool) .wi { grid-template-columns: minmax(0, 1fr) 16px; padding: 6px 4px 6px 7px; }
@@ -543,20 +570,23 @@
     function taskItem(t, tag, hideParent) {
       const chips = [], c = colorOf(t);
       const pooled = !t.period_start && !!t.week_of;
+      // chips are for what needs attention: overdue, last week's leftovers, a deadline within 3 days
       if (tag === "overdue") chips.push(el("span", { class: "tchip alert" }, "overdue"));
       if (pooled && t.week_of < WEEK) chips.push(el("span", { class: "tchip soon" }, "from last week"));
-      if (isMulti(t)) chips.push(el("span", { class: "tchip" }, `${shortDate(t.period_start)} → ${shortDate(endDate(t))}`));
-      if (t.start_time) chips.push(el("span", { class: "tchip" }, "🕐 " + timeOf(t) + (endOf(t) ? "–" + endOf(t) : "")));
-      if (t._kids) chips.push(el("span", { class: "tchip" }, `${t._kids.done}/${t._kids.total} sub-tasks`));
-      if (t._parent && !hideParent && !(t._root && t._parent === t._root)) chips.push(el("span", { class: "tchip proj" }, "↳ " + t._parent));
-      if (!t.done_at) { const d = dleft(t); if (d) chips.push(el("span", { class: "tchip" + d.cls }, d.text)); }
+      if (!t.done_at) { const d = dleft(t); if (d && d.cls) chips.push(el("span", { class: "tchip" + d.cls }, d.text)); }
+      // everything else rides on one faint line: where it belongs, when, how far, then the description
+      const path = t._parent && !hideParent && !(t._root && t._parent === t._root) ? t._parent : "";   // the project is the row heading
+      const faint = [path,
+        t.start_time ? timeOf(t) + (endOf(t) ? "–" + endOf(t) : "") : "",
+        isMulti(t) ? `${shortDate(t.period_start)} → ${shortDate(endDate(t))}` : "",
+        t._kids ? `${t._kids.done}/${t._kids.total} sub-tasks` : "",
+        t.notes ? t.notes.replace(/\s+/g, " ") : ""].filter(Boolean).join(" · ");
       // same size whatever it holds: one line each for title, description, and progress / labels
       return el("div", { class: `item task-card${t.done_at ? " done" : ""}${c ? " tinted" : ""}`, "data-id": String(t.id), ...(c ? { style: `--tc: ${hexOf(c)}` } : {}) },
         el("button", { class: "drag-h" + (t.done_at ? " off" : ""), type: "button", tabindex: "-1", "aria-label": "Drag to reorder", title: "Drag to reorder" }, "⋮⋮"),
-        dialFor(t, 34),
+        dialFor(t, 30),
         el("div", { class: "body" },
-          el("button", { class: "open", type: "button", title: t.notes ? `${t.title}\n\n${t.notes}` : t.title, onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, t.notes || "")),
-          el("div", { class: "line3" }, el("div", { class: "tchips" }, chips))),
+          el("button", { class: "open", type: "button", title: [t.title, faint].filter(Boolean).join("\n"), onclick: () => openEdit(t) }, el("span", { class: "name" }, t.title), el("span", { class: "desc" }, ...chips, faint))),
         !t.done_at && pooled ? UI.quick("→ Today", "Send to today", () => toToday(t)) : "",
         !t.done_at && !pooled && !isMulti(t) ? UI.quick("↩ Week", "Send back to this week", () => toWeek(t)) : "",
         !t.done_at && pooled && t.parent_id ? UI.quick("↩ Backlog", "Send back to Sub-tasks", () => sendBack(t)) : "",
@@ -564,6 +594,8 @@
           !t._kids && stOf(t) !== "done" ? { label: "Mark done", fn: () => setTaskStatus(t, "done") } : null,
           tag === "overdue" && !isMulti(t) ? { label: "Move to today (clear overdue)", fn: () => toToday(t) } : null,
           ...(t.done_at || isMulti(t) ? [] : moveEntries(t, TODAY)),
+          !t.done_at && !pooled && !isMulti(t) ? { label: "Back to this week", fn: () => toWeek(t) } : null,
+          pooled && !t.done_at ? { label: "Send to today", fn: () => toToday(t) } : null,
           { label: "Edit", fn: () => openEdit(t) },
           t.parent_id && !t.done_at ? { label: "Send back to Sub-tasks", fn: () => sendBack(t) } : null,
           { label: "Delete", danger: true, fn: () => deleteTask(t) }], `Actions for "${t.title}"`));

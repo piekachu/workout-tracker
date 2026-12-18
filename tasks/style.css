@@ -407,3 +407,35 @@ textarea { resize: vertical; }
 .pnode { grid-template-columns: 28px 16px minmax(0, 1fr) 22px !important; }
 .pnode > .dial { margin-top: 6px; }
 .pnode.done .pt-title span { text-decoration: line-through; }
+
+/* ---- lighter cards: no borders, a colour line on the left, quiet details, actions on hover ---- */
+.task { border: 0; border-left: 3px solid var(--tc, var(--border)); border-radius: 6px; margin-bottom: 5px; height: 72px; min-height: 72px;
+  background: color-mix(in oklab, var(--tc, var(--text-dim)) 9%, var(--surface)); }
+.task:hover { background: color-mix(in oklab, var(--tc, var(--text-dim)) 15%, var(--surface)); }
+.task.tinted { border-left: 3px solid var(--tc); }
+.task .mid .title { font-weight: 600; }
+.task .mid .desc { display: none; }
+.task .line3 { height: 20px; }
+.task .line3 .meta { color: var(--text-faint); font-size: 11.5px; }
+.task .tick, .task .dial { transform: scale(.88); }
+.task { position: relative; }
+.task > .qbtn { position: absolute; right: 38px; bottom: 7px; background: var(--surface); box-shadow: 0 0 0 4px var(--surface); }
+.task > .drag-h, .task > .qbtn { opacity: 0; transition: opacity .12s; }
+.task:hover > .drag-h, .task:hover > .qbtn, .task:focus-within > .drag-h, .task:focus-within > .qbtn { opacity: 1; }
+@media (hover: none) { .task > .drag-h { display: none; } .task > .qbtn { opacity: 1; } }
+.group { margin-top: 30px; }
+.group-title { margin-bottom: 10px; }
+/* project lanes: soft panels instead of boxed grids */
+.pcard { border: 0; border-left: 3px solid var(--tc, var(--border)); border-radius: 8px; background: color-mix(in oklab, var(--tc, var(--text-dim)) 6%, var(--surface)); }
+.lane-head { border-right: 0; }
+.lane-col { border-right: 0; background: color-mix(in oklab, var(--tc, var(--text-dim)) 5%, transparent); margin: 8px 0 8px 6px; border-radius: 8px; }
+.lane-col:last-child { margin-right: 8px; }
+#content[data-view="nested"] .pcard.lane { margin: 0 0 22px; }
+.pt-meta { color: var(--text-faint); }
+.pnode > .pt-title { font-weight: 500; }
+/* sub-task rows: the quick buttons appear on hover (they are in the ⋮ menu too) */
+.pnode .pt-sub { min-height: 20px; align-items: center; }
+.pnode .pt-sub .qbtn { display: none; }
+.pnode:hover .pt-sub .qbtn, .pnode:focus-within .pt-sub .qbtn { display: inline-flex; }
+@media (hover: none) { .pnode .pt-sub .qbtn { display: inline-flex; } }
+.pnode { padding-top: 7px; padding-bottom: 7px; }
