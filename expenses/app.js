@@ -58,7 +58,7 @@ function setStatus(msg, isErr) { const s = $("status"); s.textContent = msg || "
 
 // ---------- data ----------
 async function loadMonth() {
-  state.prev = null;
+  state.prev = null; state.trend = null;
   const start = localISO(state.month), end = localISO(addMonths(state.month, 1));
   const { data, error } = await sb.from("expenses").select("*")
     .gte("spent_on", start).lt("spent_on", end)
@@ -75,12 +75,24 @@ async function loadMonth() {
 }
 
 // last month's figures, for "vs last month" on the statistics
+// the six months up to the one on screen: feeds "vs last month", the trend chart and the category changes
 async function loadPrev() {
-  const start = localISO(addMonths(state.month, -1)), end = localISO(state.month);
-  const { data } = await sb.from("expenses").select("spent_on, amount, kind").gte("spent_on", start).lt("spent_on", end);
-  const spent = (data || []).filter((r) => r.kind === "expense");
-  const d = addMonths(state.month, -1);
-  state.prev = { total: spent.reduce((t, r) => t + Number(r.amount), 0), n: spent.length, dim: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() };
+  const first = addMonths(state.month, -5), start = localISO(first), end = localISO(addMonths(state.month, 1));
+  const { data } = await sb.from("expenses").select("spent_on, amount, kind, category").gte("spent_on", start).lt("spent_on", end);
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = addMonths(first, i);
+    return { key: localISO(d).slice(0, 7), label: d.toLocaleDateString("en-US", { month: "short" }), spent: 0, income: 0, n: 0, cats: new Map(), dim: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() };
+  });
+  const at = new Map(months.map((m) => [m.key, m]));
+  (data || []).forEach((r) => {
+    const m = at.get(r.spent_on.slice(0, 7)); if (!m) return;
+    const v = Number(r.amount);
+    if (r.kind === "income") m.income += v;
+    else { m.spent += v; m.n++; const c = r.category || "Other"; m.cats.set(c, (m.cats.get(c) || 0) + v); }
+  });
+  state.trend = months;
+  const p = months[4];
+  state.prev = { total: p.spent, n: p.n, dim: p.dim };
   render();
 }
 async function loadAll() {
@@ -150,7 +162,7 @@ function render() {
   if (cats.length) {
     const segs = cats.map(([label, value]) => ({ label, value, color: Charts.slotColor(label, Charts.EXPENSE_SLOTS) }));
     const host = document.createElement("div"); host.className = "ring-host"; dh.append(host);
-    Charts.donut(host, { segments: segs, size: 170, big: Charts.compact(totalSpent), small: cur().sym,
+    Charts.donut(host, { segments: segs, size: 170, big: short(totalSpent), small: cur().sym,
       tipValue: (sg, sh) => `${fmt(sg.value)} · ${Math.round(sh * 100)}%` });
     dh.append(Charts.legend(segs.map((s) => ({ label: s.label, color: s.color, text: `${fmt(s.value)} · ${Math.round((s.value / totalSpent) * 100)}%` }))));
   }
@@ -162,12 +174,14 @@ function render() {
     fmtLabel: (v) => Charts.compact(v), tipTitle: (i) => `${state.month.toLocaleDateString("en-US", { month: "short" })} ${i + 1}`, tipValue: (i) => fmt(perDay[i]) });
 
   renderStats(spent, perDay, cats, dim, totalSpent);
+  renderTrends(spent, cats, dim);
   renderBudgets(byCat, dim);
   renderList(mLabel);
 }
 
 // ---------- statistics ----------
 const isCurrentMonth = () => state.month.getTime() === monthStart(new Date()).getTime();
+const short = (v) => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(1).replace(/\.0$/, "") + "B" : a >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : Charts.compact(v); };
 const dayLabel = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 // spending going up is bad news, so the colours are the other way round from a gain
 function vsLast(now, before, what) {
@@ -196,6 +210,43 @@ function renderStats(spent, perDay, cats, dim, total) {
     card("Per purchase", fmt(total / spent.length), vsLast(total / spent.length, prev ? prev.total / prev.n : null, "last month"), `${spent.length} purchase${spent.length === 1 ? "" : "s"}`),
     card("Top category", top ? top[0] : "–", null, top ? `${fmt(top[1])} · ${Math.round((top[1] / total) * 100)}% of spending` : ""),
   ].join("");
+}
+
+// ---------- trends ----------
+function renderTrends(spent, cats, dim) {
+  const T = state.trend;
+  $("trends").hidden = !T;
+  if (!T) return;
+  // six months of spending, the one on screen highlighted
+  const vals = T.map((m) => m.spent), avg = vals.reduce((a, b) => a + b, 0) / 6, now = T[5];
+  $("trend-sub").textContent = `average ${fmt(avg)} a month`;
+  Charts.bar($("ex-trend"), { values: vals, height: 190, highlight: 5, xTick: (i) => T[i].label, fmtLabel: short, fmtTick: short,
+    emptyText: "No spending in the last six months", tipTitle: (i) => new Date(T[i].key + "-01T00:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+    tipValue: (i) => `${fmt(T[i].spent)} spent${T[i].income ? ` · ${fmt(T[i].income)} income` : ""}` });
+  $("trend-rows").innerHTML = T.slice().reverse().map((m) => `<div class="tr-cell${m === now ? " on" : ""}"><b>${esc(m.label)} · ${fmt(m.spent)}</b>${m.income ? `income ${fmt(m.income)} · net ${fmt(m.income - m.spent)}` : "no income logged"}</div>`).join("");
+
+  // average per weekday, Monday first, over the days of this month that have happened
+  const cur = isCurrentMonth(), elapsed = cur ? new Date().getDate() : dim, y = state.month.getFullYear(), mo = state.month.getMonth();
+  const sums = Array(7).fill(0), counts = Array(7).fill(0);
+  for (let d = 1; d <= elapsed; d++) counts[new Date(y, mo, d).getDay()]++;
+  spent.forEach((r) => { sums[new Date(r.spent_on + "T00:00:00").getDay()] += Number(r.amount); });
+  const order = [1, 2, 3, 4, 5, 6, 0], names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], full = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+  const wd = order.map((d) => (counts[d] ? sums[d] / counts[d] : 0)), top = wd.indexOf(Math.max(...wd));
+  Charts.bar($("ex-weekday"), { values: wd, height: 190, highlight: top, xTick: (i) => names[order[i]], fmtLabel: short, fmtTick: short,
+    emptyText: "No spending this month yet", tipTitle: (i) => full[order[i]], tipValue: (i) => `${fmt(wd[i])} on average · ${counts[order[i]]} day${counts[order[i]] === 1 ? "" : "s"}` });
+  $("wd-sub").textContent = "average per day";
+  $("wd-note").textContent = Math.max(...wd) > 0 ? `You spend the most on ${full[order[top]]}: ${fmt(wd[top])} on average.` : "";
+
+  // which categories moved most against last month
+  const prevC = T[4].cats, nowC = T[5].cats, names2 = new Set([...nowC.keys(), ...prevC.keys()]);
+  const rows = [...names2].map((c) => ({ c, now: nowC.get(c) || 0, was: prevC.get(c) || 0 })).map((r) => ({ ...r, d: r.now - r.was })).filter((r) => Math.round(r.d));
+  const up = rows.filter((r) => r.d > 0).sort((a, b) => b.d - a.d).slice(0, 5), down = rows.filter((r) => r.d < 0).sort((a, b) => a.d - b.d).slice(0, 5);
+  const line = (r, cls) => `<div class="cc-row"><span class="nm">${esc(r.c)}</span><span class="dv ${cls}">${r.d > 0 ? "+" : "−"}${fmt(Math.abs(r.d))}</span>`
+    + `<small>${fmt(r.now)} this month</small><small>${r.was ? `${r.d > 0 ? "+" : "−"}${Math.round((Math.abs(r.d) / r.was) * 100)}% vs ${fmt(r.was)}` : "new this month"}</small></div>`;
+  $("cc-sub").textContent = `${T[5].label} vs ${T[4].label}`;
+  $("cc-grid").innerHTML = !rows.length ? `<p class="empty">No category changes to compare yet.</p>`
+    : `<div class="cc-col"><h3>Spending more on</h3>${up.length ? up.map((r) => line(r, "up")).join("") : `<p class="fineprint">Nothing went up.</p>`}</div>`
+    + `<div class="cc-col"><h3>Spending less on</h3>${down.length ? down.map((r) => line(r, "dn")).join("") : `<p class="fineprint">Nothing went down.</p>`}</div>`;
 }
 
 // ---------- budgets ----------
